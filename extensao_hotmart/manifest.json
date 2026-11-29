@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "Hotmart Token & Video Grabber",
+  "version": "1.2.0",
+  "description": "Captura automaticamente Tokens, Grade de Aulas (Módulos) e Streams de Vídeo (.m3u8) da Hotmart.",
+  "permissions": [
+    "storage",
+    "webRequest",
+    "cookies",
+    "activeTab",
+    "clipboardWrite",
+    "scripting"
+  ],
+  "host_permissions": [
+    "*://*.hotmart.com/*",
+    "*://*.sparkleapp.com.br/*",
+    "*://*.cloudfront.net/*",
+    "*://*.akamaized.net/*",
+    "*://*.hotmart.host/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.hotmart.com/*",
+        "*://*.club.hotmart.com/*"
+      ],
+      "js": ["inject.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://*.hotmart.com/*",
+        "*://*.club.hotmart.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Hotmart Token & Video Grabber",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
+}

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hotmart Token & Video Grabber</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="logo-area">
+        <div class="icon-flame">🔥</div>
+        <div>
+          <h1>Hotmart Grabber</h1>
+          <p class="subtitle">Catalogador 2026</p>
+        </div>
+      </div>
+      <div class="header-controls">
+        <div id="statusBadge" class="badge badge-disabled" title="Status da Conexão">
+          <span class="dot"></span>
+          <span id="statusText">Desativado</span>
+        </div>
+        <label class="switch switch-compact" title="Ativar / Pausar Captura">
+          <input type="checkbox" id="captureToggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- Course Structure & Auto-Pilot Box (PRIMARY) -->
+      <section class="card card-batch">
+        <div class="card-header">
+          <label>📚 Grade de Aulas & Links (.m3u8)</label>
+          <span id="courseStatsBadge" class="badge-mini">0 aulas</span>
+        </div>
+
+        <div class="btn-grid" style="margin-top: 4px;">
+          <button id="scanCurriculumBtn" class="btn btn-secondary" title="Expande e cataloga todos os módulos da página">
+            🔍 1. Escanear Grade
+          </button>
+          <button id="autoCollectBtn" class="btn btn-accent" title="Navega pelas aulas e coleta todos os links .m3u8 automaticamente">
+            🤖 2. Coletar Vídeos (Auto)
+          </button>
+        </div>
+
+        <!-- Progress Bar do Auto-Piloto -->
+        <div id="autoProgressContainer" class="progress-bar-container hidden">
+          <div class="progress-info">
+            <span id="progressText">Coletando: 0/0</span>
+            <span id="progressPercent">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Barra de controle: Marcar / Desmarcar Todos os Módulos -->
+        <div class="modules-action-bar" id="modulesActionBar">
+          <span class="modules-action-title">Módulos:</span>
+          <div class="modules-action-buttons">
+            <button id="selectAllModulesBtn" class="btn-action-text" title="Marcar todos os módulos para download">
+              ✓ Marcar Todos
+            </button>
+            <span class="divider-dot">•</span>
+            <button id="unselectAllModulesBtn" class="btn-action-text" title="Desmarcar todos os módulos">
+              ✗ Desmarcar Todos
+            </button>
+          </div>
+        </div>
+
+        <!-- Preview da lista de módulos com badges de vídeo -->
+        <div id="curriculumPreview" class="curriculum-list">
+          <p class="text-muted" style="font-size: 11px; padding: 6px; text-align: center;">
+            Clique em "1. Escanear Grade" para catalogar as aulas.
+          </p>
+        </div>
+
+        <button id="downloadCourseJsonBtn" class="btn btn-emerald btn-full" style="margin-top: 6px;">
+          💾 3. SALVAR CURSO.JSON
+        </button>
+      </section>
+
+      <!-- Collapsible Advanced Section: Single Video & Token (Minimized by default) -->
+      <details class="card card-accordion" id="advancedDetails">
+        <summary class="accordion-header">
+          <div class="accordion-title">
+            <span>⚙️ Aula Atual, Vídeo Avulso & Token</span>
+            <span id="videoStatusBadge" class="badge-mini">Aguardando play</span>
+          </div>
+          <span class="accordion-arrow">▶</span>
+        </summary>
+
+        <div class="accordion-content">
+          <!-- Video Section -->
+          <div class="field-group" style="margin-top: 8px;">
+            <div class="card-header">
+              <label for="m3u8Input">🎥 Link do Vídeo Atual (.m3u8)</label>
+            </div>
+            <div class="input-group">
+              <input type="text" id="m3u8Input" readonly placeholder="Dê play no vídeo..." />
+              <button id="copyM3u8Btn" class="btn btn-accent" title="Copiar URL .m3u8">
+                <span class="btn-icon">📋</span> Copiar
+              </button>
+            </div>
+          </div>
+
+          <!-- Lesson Title -->
+          <div class="field-group" style="margin-top: 6px;">
+            <div class="card-header">
+              <label for="lessonTitleInput">📝 Nome da Aula</label>
+            </div>
+            <input type="text" id="lessonTitleInput" placeholder="Nome da aula detectada..." value="" />
+          </div>
+
+          <!-- FFMPEG Button -->
+          <button id="copyFfmpegBtn" class="btn btn-secondary btn-full" style="margin-top: 6px;">
+            💻 Copiar Comando FFMPEG Desta Aula Avulsa
+          </button>
+
+          <!-- Token Box -->
+          <div class="field-group" style="margin-top: 8px; border-top: 1px solid var(--card-border); padding-top: 8px;">
+            <div class="card-header">
+              <label for="tokenInput">🔑 Bearer Token</label>
+              <button id="toggleTokenBtn" class="btn-text" title="Mostrar/Ocultar">👁️ Mostrar</button>
+            </div>
+            <div class="input-group">
+              <input type="password" id="tokenInput" readonly placeholder="Navegue na Hotmart..." />
+              <button id="copyTokenBtn" class="btn btn-secondary" title="Copiar Token">
+                <span class="btn-icon">📋</span> Copiar
+              </button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- Toast -->
+      <div id="toast" class="toast hidden">Copiado para a área de transferência!</div>
+
+      <!-- Quick Links & Help -->
+      <footer class="footer">
+        <div class="footer-links">
+          <a href="https://consumer.hotmart.com/purchase" target="_blank" class="link">Minhas Compras</a>
+          <span>•</span>
+          <a href="#" id="clearBtn" class="link text-muted">Limpar Dados</a>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

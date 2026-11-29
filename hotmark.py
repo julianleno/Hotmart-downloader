@@ -1,0 +1,760 @@
+# # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
+#                                      Hotmart Course Downloader (Ultra 2026)                                           #
+#                                                                                                                     #
+#  - Baixa o curso inteiro automaticamente em lote via curso.json                                                     #
+#  - Baixa vídeos em alta qualidade com barra de % em tempo real                                                      #
+#  - Salva a descrição de cada aula em formato .txt limpo e formatado                                                 #
+#  - Baixa anexos, PDFs e materiais embutidos do Google Drive                                                         #
+#  - Relatório final detalhado confirmando sucessos e listando falhas                                                 #
+# # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
+
+import os
+import sys
+import time
+import datetime
+import json
+import re
+import glob
+import subprocess
+import threading
+import unicodedata
+import urllib.parse
+from urllib.parse import urljoin
+from http.server import HTTPServer, BaseHTTPRequestHandler
+import requests
+from bs4 import BeautifulSoup
+
+
+def sanitize_filename(name):
+    if not name:
+        return "aula"
+    # 1. Normaliza quebras de linha e espaços
+    cleaned = re.sub(r'[\r\n\t\u00A0]+', ' ', str(name))
+    # 2. Remove timestamps com dois pontos (ex: 17:51 Aula -> Aula)
+    cleaned = re.sub(r'\(?\b\d{1,2}:\d{2}(?::\d{2})?\b\)?', '', cleaned, flags=re.IGNORECASE)
+    # 3. Remove durações de 3 a 4 dígitos coladas no início (ex: 1751Ferramentas -> Ferramentas)
+    cleaned = re.sub(r'^\s*\d{3,4}\s*', '', cleaned)
+    # 4. Remove sufixos de duração (ex: 15 min, 15m)
+    cleaned = re.sub(r'\b\d{1,3}\s*(?:min|mins|minutos|seg|s|h|horas)\b', '', cleaned, flags=re.IGNORECASE)
+    # 5. Remove status do player mesmo colado no texto
+    cleaned = re.sub(r'(?:tocando\s*agora|reproduzindo\s*agora|playing\s*now|assistindo\s*agora|aula\s*atual|em\s*reprodu[çc][aã]o)\s*', '', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'(?:conclu[ií]do|assistido|completo|visto|n[aã]o\s*iniciado)\s*', '', cleaned, flags=re.IGNORECASE)
+    # 6. Remove símbolos
+    cleaned = re.sub(r'^[▶►⏸✓✔•\s|–-]+', '', cleaned)
+    cleaned = re.sub(r'[▶►⏸✓✔•\s|–-]+$', '', cleaned)
+    # 7. Remove caracteres proibidos no sistema de arquivos
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1F]', '', cleaned)
+    cleaned = re.sub(r'\s+', ' ', cleaned).strip()
+    cleaned = re.sub(r'^[-–—:]+', '', cleaned).strip()
+    return cleaned if cleaned else "aula"
+
+
+def loga(folder, status, msg):
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "log.txt"), "a", encoding="utf-8") as f:
+            f.write(f"[{datetime.datetime.today().replace(microsecond=0)}] {status}: {msg}\n")
+    except Exception:
+        pass
+
+
+def format_seconds(seconds):
+    if not seconds or seconds < 0:
+        return "00:00"
+    m, s = divmod(int(seconds), 60)
+    h, m = divmod(m, 60)
+    if h > 0:
+        return f"{h:02d}:{m:02d}:{s:02d}"
+    return f"{m:02d}:{s:02d}"
+
+
+def html_to_clean_text(html_content):
+    """
+    Converte código HTML da descrição em texto legível e bem formatado (.txt).
+    """
+    if not html_content:
+        return ""
+    if "<" not in html_content and ">" not in html_content:
+        return html_content.strip()
+
+    try:
+        soup = BeautifulSoup(html_content, 'html.parser')
+
+        # Formata links como: 'Texto (https://...)'
+        for a in soup.find_all('a'):
+            href = a.get('href', '').strip()
+            text = a.get_text().strip()
+            if href and text and href != text:
+                a.replace_with(f"{text} ({href})")
+            elif href:
+                a.replace_with(href)
+
+        # Formata quebras de linha em tags de bloco
+        for br in soup.find_all('br'):
+            br.replace_with('\n')
+        for block in soup.find_all(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'section', 'article']):
+            block.insert_before('\n')
+            block.insert_after('\n')
+        for li in soup.find_all('li'):
+            li.insert_before('\n• ')
+
+        text = soup.get_text()
+        # Limpa excesso de linhas em branco consecutivas
+        text = re.sub(r'\n{3,}', '\n\n', text).strip()
+        return text
+    except Exception:
+        # Fallback simples
+        clean = re.sub(r'<br\s*/?>', '\n', html_content, flags=re.IGNORECASE)
+        clean = re.sub(r'<[^>]+>', '', clean)
+        return clean.strip()
+
+
+def salvar_descricao(folder_aula, content):
+    """
+    Salva a descrição da aula em formato .txt e .html (se houver conteúdo).
+    """
+    if not content:
+        return
+
+    try:
+        txt_path = os.path.join(folder_aula, 'descricao.txt')
+        clean_text = html_to_clean_text(content)
+
+        if clean_text and not os.path.exists(txt_path):
+            with open(txt_path, 'w', encoding='utf-8') as f:
+                f.write(clean_text)
+            print(f"      [DESCRIÇÃO] ✓ Salva: descricao.txt")
+
+        # Salva também o backup em .html caso possua formatação rica
+        if "<" in content and ">" in content:
+            html_path = os.path.join(folder_aula, 'descricao.html')
+            if not os.path.exists(html_path):
+                with open(html_path, 'w', encoding='utf-8') as f:
+                    f.write(content)
+    except Exception as e:
+        pass
+
+
+def get_m3u8_total_duration(m3u8_url):
+    """
+    Obtém a duração total do vídeo em segundos a partir da playlist m3u8.
+    """
+    headers = {
+        'Referer': 'https://play.hotmart.com/',
+        'Origin': 'https://play.hotmart.com',
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'
+    }
+    try:
+        r = requests.get(m3u8_url, headers=headers, timeout=6)
+        text = r.text
+
+        # Se for Master Playlist, busca a playlist de vídeo interna
+        if '#EXT-X-STREAM-INF' in text:
+            lines = [l.strip() for l in text.split('\n') if l.strip() and not l.startswith('#')]
+            if lines:
+                child = lines[-1]
+                if not child.startswith('http'):
+                    child = urljoin(m3u8_url, child)
+                r2 = requests.get(child, headers=headers, timeout=6)
+                text = r2.text
+
+        # Soma todas as durações dos segmentos #EXTINF:
+        extinfs = re.findall(r'#EXTINF:([\d.]+)', text)
+        if extinfs:
+            return sum(float(x) for x in extinfs)
+    except Exception:
+        pass
+    return None
+
+
+def download_video_ffmpeg(m3u8_url, output_path, base_folder="."):
+    """
+    Baixa o vídeo HLS (.m3u8) usando FFMPEG com barra de progresso e % em tempo real no terminal.
+    Retorna uma tupla: (sucesso: bool, tamanho_mb: float, mensagem_erro: str)
+    """
+    if not m3u8_url:
+        return False, 0.0, "Nenhum link .m3u8 fornecido para esta aula"
+
+    if "textstream" in m3u8_url or "subtitle" in m3u8_url:
+        err_msg = "Link capturado é de Legenda (textstream), não de vídeo. Recapture com a nova versão da extensão."
+        print(f"      [AVISO] ⚠️ {err_msg}")
+        loga(base_folder, "WARN", f"URL de legenda detectada: {output_path}")
+        return False, 0.0, err_msg
+
+    if os.path.isfile(output_path) and os.path.getsize(output_path) > 10240:
+        tamanho_mb = os.path.getsize(output_path) / (1024 * 1024)
+        print(f"      [OK] Vídeo já existente ({tamanho_mb:.1f} MB) - pulando")
+        return True, tamanho_mb, "Já baixado anteriormente"
+
+    print(f"      [DOWNLOAD] Conectando ao stream do vídeo...")
+    loga(base_folder, "INFO", f"Iniciando download FFMPEG: {output_path}")
+
+    # Obtém duração total para cálculo de porcentagem precisa
+    total_duration = get_m3u8_total_duration(m3u8_url)
+
+    headers_str = "Referer: https://play.hotmart.com/\r\nOrigin: https://play.hotmart.com\r\nUser-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36\r\n"
+
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel", "error",
+        "-y",
+        "-protocol_whitelist", "file,http,https,tcp,tls,crypto",
+        "-headers", headers_str,
+        "-i", m3u8_url,
+        "-c", "copy",
+        "-bsf:a", "aac_adtstoasc",
+        "-progress", "pipe:1",
+        output_path
+    ]
+
+    try:
+        process = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True
+        )
+
+        cur_seconds = 0.0
+        cur_size_mb = 0.0
+        cur_speed = "1.0x"
+        bar_length = 24
+
+        while True:
+            line = process.stdout.readline()
+            if not line and process.poll() is not None:
+                break
+            
+            line = line.strip()
+            if not line:
+                continue
+
+            if line.startswith("out_time_us="):
+                try:
+                    us = int(line.split("=")[1])
+                    cur_seconds = us / 1000000.0
+                except Exception:
+                    pass
+            elif line.startswith("total_size="):
+                try:
+                    bytes_dl = int(line.split("=")[1])
+                    cur_size_mb = bytes_dl / (1024 * 1024)
+                except Exception:
+                    pass
+            elif line.startswith("speed="):
+                cur_speed = line.split("=")[1].strip()
+
+            # Renderiza barra de progresso
+            if total_duration and total_duration > 0:
+                pct = min(100, int((cur_seconds / total_duration) * 100))
+                filled = int(bar_length * pct / 100)
+                bar = "█" * filled + "░" * (bar_length - filled)
+                time_str = f"{format_seconds(cur_seconds)} / {format_seconds(total_duration)}"
+                sys.stdout.write(f"\r      ⏳ Progresso: [{bar}] {pct:3d}% | {cur_size_mb:.1f} MB | {time_str} ({cur_speed})")
+                sys.stdout.flush()
+            else:
+                sys.stdout.write(f"\r      ⏳ Baixando: {cur_size_mb:.1f} MB baixados | Tempo: {format_seconds(cur_seconds)} ({cur_speed})")
+                sys.stdout.flush()
+
+        process.wait()
+        sys.stdout.write("\r" + " " * 85 + "\r")  # Limpa linha de progresso
+        sys.stdout.flush()
+
+        if process.returncode == 0 and os.path.exists(output_path) and os.path.getsize(output_path) > 0:
+            final_mb = os.path.getsize(output_path) / (1024 * 1024)
+            dur_str = f" ({format_seconds(total_duration)})" if total_duration else ""
+            print(f"      [SUCESSO] ✓ Vídeo salvo: {os.path.basename(output_path)} ({final_mb:.1f} MB{dur_str}) [100%]")
+            loga(base_folder, "INFO", f"Vídeo concluído: {output_path}")
+            return True, final_mb, "OK"
+        else:
+            err = process.stderr.read().strip()
+            err_summary = "Erro 403 Forbidden (Token expirado ou link de legenda)" if "403" in err else (err[:100] if err else "Erro desconhecido no FFMPEG")
+            print(f"      [ERRO] FFMPEG falhou: {err_summary}")
+            loga(base_folder, "ERROR", f"FFMPEG erro ({output_path}): {err}")
+            return False, 0.0, err_summary
+
+    except Exception as e:
+        sys.stdout.write("\r" + " " * 85 + "\r")
+        print(f"      [ERRO] Exceção no download do vídeo: {e}")
+        loga(base_folder, "ERROR", f"Exceção FFMPEG: {e}")
+        return False, 0.0, str(e)
+
+
+def extrair_google_drive_urls(html_content):
+    if not html_content:
+        return []
+    urls = []
+    pattern = r'drive\.google\.com/file/d/([a-zA-Z0-9_-]+)'
+    matches = re.findall(pattern, html_content)
+    for file_id in matches:
+        preview_url = f"https://drive.google.com/file/d/{file_id}/preview"
+        download_url = f"https://drive.google.com/uc?export=download&id={file_id}"
+        urls.append((file_id, preview_url, download_url))
+    return urls
+
+
+def baixar_google_drive(file_id, download_url, output_path, first_folder):
+    try:
+        session = requests.Session()
+        response = session.get(download_url, stream=True)
+        if 'confirm' in response.text or 'virus scan warning' in response.text.lower():
+            soup = BeautifulSoup(response.text, 'html.parser')
+            for link in soup.find_all('a'):
+                href = link.get('href', '')
+                if 'export=download' in href and 'confirm' in href:
+                    download_url = 'https://drive.google.com' + href
+                    response = session.get(download_url, stream=True)
+                    break
+
+        if response.status_code == 200:
+            with open(output_path, 'wb') as f:
+                for chunk in response.iter_content(chunk_size=8192):
+                    if chunk:
+                        f.write(chunk)
+            if os.path.exists(output_path) and os.path.getsize(output_path) > 0:
+                return True
+        return False
+    except Exception as e:
+        loga(first_folder, "ERRO", f"Exceção Google Drive {file_id}: {e}")
+        return False
+
+
+def extrair_links_arquivos_diretos(text):
+    if not text:
+        return []
+    pattern = r'https?://[^\s<>\"\'\)]+?\.(?:pdf|zip|rar|7z|docx?|xlsx?|pptx?|epub|csv|txt|tar\.gz)(?:\?[^\s<>\"\'\)]*)?'
+    return list(set(re.findall(pattern, text, flags=re.IGNORECASE)))
+
+
+def extrair_nome_real_do_anexo(url, nome_fornecido="material.pdf", response=None):
+    clean_fornecido = sanitize_filename(nome_fornecido or "")
+    if clean_fornecido and clean_fornecido.lower() not in ["material.pdf", "material", "anexo.pdf", "anexo", ""]:
+        return clean_fornecido
+
+    if response and 'Content-Disposition' in response.headers:
+        cd = response.headers['Content-Disposition']
+        match_utf8 = re.search(r"filename\*\s*=\s*UTF-8''([^;\s]+)", cd, re.IGNORECASE)
+        if match_utf8:
+            name = urllib.parse.unquote(match_utf8.group(1))
+            return sanitize_filename(name)
+        match_std = re.search(r'filename\s*=\s*"?([^";\n]+)"?', cd, re.IGNORECASE)
+        if match_std:
+            name = urllib.parse.unquote(match_std.group(1))
+            return sanitize_filename(name)
+
+    if url:
+        parsed = urllib.parse.urlparse(url)
+        match = re.search(r'filename(?:%3D|=)([^&;]+)', parsed.query, re.IGNORECASE)
+        if match:
+            raw = match.group(1).strip('\"\'')
+            unquoted = urllib.parse.unquote(urllib.parse.unquote(raw))
+            if unquoted and len(unquoted) > 2:
+                return sanitize_filename(unquoted)
+
+        path_name = os.path.basename(parsed.path)
+        if path_name and path_name.lower() not in ["download", "attachment", "files"]:
+            unquoted = urllib.parse.unquote(path_name)
+            if unquoted and len(unquoted) > 2 and '.' in unquoted:
+                return sanitize_filename(unquoted)
+
+    return clean_fornecido or "material.pdf"
+
+
+def baixar_arquivo_direto(url, output_path, base_folder=".", session=None):
+    try:
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Referer': 'https://hotmart.com/'
+        }
+
+        final_url = url
+
+        # 1. Se a URL for da API de download de anexo, resolve a URL real (S3/CDN) do JSON
+        if '/attachment/' in url and '/download' in url:
+            try:
+                api_resp = session.get(url, timeout=20) if session else requests.get(url, headers=headers, timeout=20)
+                if api_resp.status_code == 200:
+                    j_info = api_resp.json()
+                    dl = j_info.get('directDownloadUrl') or j_info.get('downloadUrl') or j_info.get('url')
+                    if dl and dl.startswith('http'):
+                        final_url = dl
+            except Exception:
+                pass
+
+        # 2. Descobre o nome real do arquivo se o caminho atual for genérico
+        curr_dir = os.path.dirname(output_path)
+        curr_name = os.path.basename(output_path)
+        real_name = extrair_nome_real_do_anexo(final_url, curr_name)
+        final_output_path = os.path.join(curr_dir, real_name)
+
+        if os.path.exists(final_output_path) and os.path.getsize(final_output_path) > 1024:
+            return True
+
+        os.makedirs(curr_dir, exist_ok=True)
+
+        # 3. Baixa o arquivo binário da URL final
+        r = requests.get(final_url, headers=headers, stream=True, timeout=60)
+        if r.status_code == 200:
+            ctype = r.headers.get('Content-Type', '').lower()
+            if 'text/html' in ctype and not final_output_path.endswith('.html'):
+                loga(base_folder, "WARN", f"Ignorado arquivo pois retornou página HTML: {final_url}")
+                return False
+
+            header_name = extrair_nome_real_do_anexo(final_url, real_name, response=r)
+            if header_name and header_name != real_name and header_name.lower() not in ["material.pdf", "material"]:
+                final_output_path = os.path.join(curr_dir, header_name)
+
+            with open(final_output_path, 'wb') as f:
+                for chunk in r.iter_content(chunk_size=8192):
+                    if chunk:
+                        f.write(chunk)
+            if os.path.exists(final_output_path) and os.path.getsize(final_output_path) > 0:
+                mb = os.path.getsize(final_output_path) / (1024 * 1024)
+                print(f"      [MATERIAL] ✓ Baixado: {os.path.basename(final_output_path)} ({mb:.1f} MB)")
+                loga(base_folder, "INFO", f"Material baixado: {final_output_path}")
+                return True
+        else:
+            loga(base_folder, "WARN", f"Status {r.status_code} ao baixar {final_url}")
+    except Exception as e:
+        loga(base_folder, "WARN", f"Falha download direto {url}: {e}")
+    return False
+
+
+def baixar_materiais_da_aula(lesson_folder_path, lesson, session, base_folder="."):
+    """
+    Baixa todos os materiais e anexos de uma aula: Google Drive, Links Diretos (PDF/ZIP/Planilhas) e Anexos Hotmart.
+    """
+    desc = lesson.get('description', '')
+    attachments = lesson.get('attachments', [])
+    mat_folder = os.path.join(lesson_folder_path, 'Materiais')
+    baixou_algo = False
+
+    # 1. Google Drive Links na descrição
+    gdrive_files = extrair_google_drive_urls(desc)
+    if gdrive_files:
+        os.makedirs(mat_folder, exist_ok=True)
+        for fid, prev, durl in gdrive_files:
+            fpath = os.path.join(mat_folder, f"gdrive_{fid}.pdf")
+            if not os.path.exists(fpath):
+                ok = baixar_google_drive(fid, durl, fpath, base_folder)
+                if ok:
+                    print(f"      [G-DRIVE] ✓ Material baixado: gdrive_{fid}.pdf")
+                    baixou_algo = True
+            else:
+                baixou_algo = True
+
+    # 2. Links diretos de arquivos (ex: http://focoemsec.com/arquivo/30dias.pdf)
+    direct_links = extrair_links_arquivos_diretos(desc)
+    if direct_links:
+        os.makedirs(mat_folder, exist_ok=True)
+        for durl in direct_links:
+            path_part = durl.split('?')[0]
+            fname = sanitize_filename(os.path.basename(path_part))
+            if not fname or '.' not in fname:
+                fname = "material_anexo.pdf"
+            fpath = os.path.join(mat_folder, fname)
+            ok = baixar_arquivo_direto(durl, fpath, base_folder, session)
+            if ok:
+                baixou_algo = True
+
+    # 3. Anexos listados explicitamente na aula
+    if attachments:
+        os.makedirs(mat_folder, exist_ok=True)
+        for att in attachments:
+            url = att.get('url') or att.get('directDownloadUrl')
+            att_id = att.get('fileMembershipId')
+            raw_name = att.get('fileName') or att.get('name') or ""
+            fname = extrair_nome_real_do_anexo(url, raw_name or f"anexo_{att_id or 'mat'}.pdf")
+            fpath = os.path.join(mat_folder, fname)
+
+            if url:
+                ok = baixar_arquivo_direto(url, fpath, base_folder, session)
+                if ok:
+                    baixou_algo = True
+            elif att_id and session:
+                try:
+                    att_resp = session.get(f'https://api-club.hotmart.com/hot-club-api/rest/v3/attachment/{att_id}/download', timeout=20)
+                    if att_resp.status_code == 200:
+                        info = att_resp.json()
+                        d_url = info.get('directDownloadUrl')
+                        if d_url:
+                            ok = baixar_arquivo_direto(d_url, fpath, base_folder, session)
+                            if ok:
+                                baixou_algo = True
+                except Exception:
+                    pass
+
+    return baixou_algo
+
+
+def processar_aula_por_hash(session, hash_aula, folder_aula, base_folder, headers):
+    try:
+        r = session.get(f'https://api-club.hotmart.com/hot-club-api/rest/v3/page/{hash_aula}', headers=headers, timeout=20)
+        if r.status_code != 200:
+            return False
+
+        aula_data = r.json()
+
+        # 1. Salva descrição da aula em .txt e .html
+        content = aula_data.get('content', '')
+        if content:
+            salvar_descricao(folder_aula, content)
+
+        # 2. Baixa todos os materiais e anexos da aula
+        baixar_materiais_da_aula(folder_aula, aula_data, session, base_folder)
+
+        # 3. Baixa vídeos nativos da API (se houver)
+        medias = aula_data.get('mediasSrc', [])
+        for idx, media in enumerate(medias, 1):
+            media_code = media.get('mediaCode')
+            if media_code:
+                m3u8_url = f"https://contentplayer.hotmart.com/video/{media_code}/hls/master.m3u8"
+                video_file = os.path.join(folder_aula, f"video_{idx}.mp4")
+                download_video_ffmpeg(m3u8_url, video_file, base_folder)
+
+        return True
+    except Exception as e:
+        loga(base_folder, "WARN", f"Erro processar aula {hash_aula}: {e}")
+        return False
+
+
+def executar_download_do_curso(data):
+    """
+    Executa o download de todos os módulos e aulas fornecidos no mapa do curso
+    e exibe um relatório final confirmando sucessos e listando com precisão os erros.
+    """
+    course_name = sanitize_filename(data.get('courseName', 'Curso_Hotmart'))
+    subdomain = data.get('subdomain', '')
+    token = data.get('token', '')
+    modules = data.get('modules', [])
+
+    if not modules:
+        print("[AVISO] Nenhum módulo encontrado na grade do curso.")
+        return
+
+    base_folder = os.path.join("Cursos", course_name)
+    os.makedirs(base_folder, exist_ok=True)
+
+    session = requests.Session()
+    session.headers.update({
+        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'authorization': f'Bearer {token}' if token else '',
+        'origin': f'https://{subdomain}.club.hotmart.com' if subdomain else 'https://hotmart.com',
+        'referer': f'https://{subdomain}.club.hotmart.com/' if subdomain else 'https://hotmart.com/',
+        'club': subdomain
+    })
+
+    total_lessons = sum(len(m.get('lessons', [])) for m in modules)
+    print(f"\n" + "=" * 65)
+    print(f"   🚀 INICIANDO DOWNLOAD COMPLETO DO CURSO EM LOTE")
+    print(f"   Curso: {course_name}")
+    print(f"   Módulos: {len(modules)} | Total de Aulas: {total_lessons}")
+    print("=" * 65 + "\n")
+
+    sucessos = []
+    falhas = []
+    current_lesson_num = 0
+
+    for m_idx, mod in enumerate(modules, 1):
+        if mod.get('ignored') is True or mod.get('enabled') is False:
+            print(f"\n⏭️ [PULANDO MÓDULO IGNORADO]: {mod.get('name', f'Modulo {m_idx}')}")
+            continue
+
+        mod_order = mod.get('order', m_idx)
+        raw_mod_name = mod.get('name', f"Modulo_{m_idx}")
+        mod_name = sanitize_filename(raw_mod_name)
+        
+        # Formata o nome da pasta do módulo: 01_NOME DO MODULO
+        if re.match(r'^\d{1,2}[_ -]', mod_name):
+            clean_prefix = re.sub(r'^\d{1,2}[_ -]+', '', mod_name).strip()
+            mod_folder_name = f"{mod_order:02d}_{clean_prefix}"
+        else:
+            mod_folder_name = f"{mod_order:02d}_{mod_name}"
+
+        mod_folder_path = os.path.join(base_folder, mod_folder_name)
+        os.makedirs(mod_folder_path, exist_ok=True)
+
+        lessons = mod.get('lessons', [])
+        print(f"\n📁 [{m_idx}/{len(modules)}] MÓDULO: {mod_name} ({len(lessons)} aulas)")
+
+        for l_idx, lesson in enumerate(lessons, 1):
+            current_lesson_num += 1
+            l_order = lesson.get('order', l_idx)
+            l_title = sanitize_filename(lesson.get('title', f"Aula_{l_idx}"))
+            l_hash = lesson.get('hash', '')
+            l_m3u8 = lesson.get('m3u8Url', '')
+            l_desc = lesson.get('description', '')
+
+            lesson_folder_name = f"{l_order:02d}_{l_title}"
+            lesson_folder_path = os.path.join(mod_folder_path, lesson_folder_name)
+            os.makedirs(lesson_folder_path, exist_ok=True)
+
+            print(f"  🎬 [{current_lesson_num}/{total_lessons}] {l_title}")
+
+            # 1. Salva a descrição da aula em .txt se já estiver no JSON
+            if l_desc:
+                salvar_descricao(lesson_folder_path, l_desc)
+
+            # 2. Baixa todos os materiais, anexos, PDFs e Google Drive da aula
+            tem_material = baixar_materiais_da_aula(lesson_folder_path, lesson, session, base_folder)
+
+            # 3. Se tiver hash da API, busca anexos e mídias extras adicionais
+            if l_hash:
+                processar_aula_por_hash(session, l_hash, lesson_folder_path, base_folder, session.headers)
+
+            # 4. Download do vídeo com barra de porcentagem em tempo real
+            if l_m3u8:
+                video_out = os.path.join(lesson_folder_path, f"{l_title}.mp4")
+                ok, size_mb, msg = download_video_ffmpeg(l_m3u8, video_out, base_folder)
+                if ok:
+                    sucessos.append({
+                        "module": mod_name,
+                        "title": l_title,
+                        "size_mb": size_mb,
+                        "type": "Vídeo"
+                    })
+                else:
+                    falhas.append({
+                        "module": mod_name,
+                        "title": l_title,
+                        "hash": l_hash,
+                        "m3u8": l_m3u8,
+                        "reason": msg
+                    })
+            else:
+                # Aula sem vídeo (ex: aula de download de PDF, apostila ou texto)
+                has_atts = bool(lesson.get('attachments'))
+                if tem_material or has_atts or l_desc:
+                    print(f"      [SUCESSO] ✓ Aula de Material/Texto concluída.")
+                    sucessos.append({
+                        "module": mod_name,
+                        "title": l_title,
+                        "size_mb": 0.0,
+                        "type": "Material/Texto"
+                    })
+                else:
+                    falhas.append({
+                        "module": mod_name,
+                        "title": l_title,
+                        "hash": l_hash,
+                        "m3u8": "",
+                        "reason": "Aula sem link de vídeo nem materiais capturados"
+                    })
+
+            time.sleep(0.3)
+
+    # 4. RELATÓRIO FINAL DETALHADO DE CONFIRMAÇÃO
+    print(f"\n" + "=" * 65)
+    print(f"                 📊 RESUMO DO DOWNLOAD DO CURSO")
+    print(f"=" * 65)
+    print(f"📁 Curso: {course_name}")
+    print(f"📦 Total de Aulas no Curso: {total_lessons}")
+    print(f"✅ Aulas Baixadas com Sucesso: {len(sucessos)}")
+    print(f"⚠️ Aulas Pendentes / com Falha: {len(falhas)}")
+    print(f"📂 Pasta de Destino: {os.path.abspath(base_folder)}")
+    print(f"-" * 65)
+
+    if falhas:
+        print(f"\n❌ LISTA DETALHADA DE AULAS QUE NÃO PUDERAM SER BAIXADAS:\n")
+        for f_idx, item in enumerate(falhas, 1):
+            print(f"  {f_idx}. [{item['module']}] {item['title']}")
+            print(f"     ↳ Motivo: {item['reason']}")
+            if item.get('m3u8') and 'textstream' in item['m3u8']:
+                print(f"     ↳ Dica: Link era de legenda. Recarregue a extensão e recapture esta aula!")
+            print()
+        print(f"💡 DICA: Para baixar as aulas que falharam, basta abrir as aulas pendentes na Hotmart")
+        print(f"com a extensão ativada, clicar em 'Salvar curso.json' e o script baixará apenas as que faltam!")
+    else:
+        print(f"\n🎉 PERFEITO! TODAS as {total_lessons} aulas foram baixadas com 100% de sucesso!")
+
+    print(f"=" * 65 + "\n")
+
+
+# Servidor Bridge Local (recebe dados da extensão com 1 clique)
+class BridgeHandler(BaseHTTPRequestHandler):
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'POST, GET, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.end_headers()
+
+    def do_POST(self):
+        if self.path == '/start_download':
+            content_length = int(self.headers['Content-Length'])
+            post_data = self.rfile.read(content_length)
+            try:
+                data = json.loads(post_data.decode('utf-8'))
+                # Salva cópia de segurança curso.json
+                with open('curso.json', 'w', encoding='utf-8') as f:
+                    json.dump(data, f, indent=2, ensure_ascii=False)
+
+                self.send_response(200)
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(b'{"status": "started"}')
+
+                # Executa o download em thread separada para não bloquear o servidor
+                threading.Thread(target=executar_download_do_curso, args=(data,)).start()
+            except Exception as e:
+                self.send_response(500)
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                self.wfile.write(f'{{"error": "{str(e)}"}}'.encode('utf-8'))
+        else:
+            self.send_response(404)
+            self.end_headers()
+
+    def log_message(self, format, *args):
+        pass  # Silencia logs HTTP normais
+
+
+def iniciar_bridge_server():
+    server = HTTPServer(('127.0.0.1', 8765), BridgeHandler)
+    server.serve_forever()
+
+
+def main():
+    print("\n" + "=" * 65)
+    print("      HOTMART COURSE DOWNLOADER (AUTOMÁTICO 2026)      ")
+    print("=" * 65)
+
+    # 1. Se existir argumento de arquivo JSON ou curso.json
+    if len(sys.argv) > 1 and sys.argv[1].endswith('.json') and os.path.exists(sys.argv[1]):
+        with open(sys.argv[1], 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        executar_download_do_curso(data)
+        return
+
+    if os.path.exists('curso.json'):
+        print("\n[INFO] Arquivo 'curso.json' encontrado no diretório!")
+        resp = input("Deseja iniciar o download das aulas de 'curso.json' agora? (S/n): ").strip().lower()
+        if resp != 'n':
+            with open('curso.json', 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            executar_download_do_curso(data)
+            return
+
+    # 2. Inicia o Servidor Bridge para receber o curso da extensão com 1 clique
+    bridge_thread = threading.Thread(target=iniciar_bridge_server, daemon=True)
+    bridge_thread.start()
+
+    print("\n🟢 [SERVIDOR ATIVO] Conectado e ouvindo na porta 8765.")
+    print("Para baixar o curso:")
+    print("  1. Abra a extensão no Vivaldi.")
+    print("  2. Clique em '🔍 1. Escanear Grade' e depois '🤖 2. Coletar Vídeos (Auto)'.")
+    print("  3. Clique em '💾 3. SALVAR CURSO.JSON'.")
+    print("  4. Execute no terminal: python3 hotmark.py\n")
+    print("Pressione Ctrl+C para encerrar.\n")
+
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        print("\nEncerrando baixador.")
+
+
+if __name__ == "__main__":
+    main()

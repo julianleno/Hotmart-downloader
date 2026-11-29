@@ -1,0 +1,34 @@
+# Ambientes Virtuais e Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.env
+
+# Arquivos de Cursos e Mídias Baixadas (NÃO subir para o GitHub)
+Cursos/
+*.mp4
+*.ts
+*.m3u8
+*.pdf
+
+# Arquivos Pessoais, Tokens e Dados de Cursos
+curso.json
+config_cursos.py
+log.txt
+*.log
+api_response_debug.json
+next_data_dump.json
+temp/
+
+# Arquivos de Sistema Operacional e IDEs
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+.vscode/
+.idea/
