@@ -10,6 +10,7 @@
 
 import os
 import sys
+import threading
 import time
 import datetime
 import json
@@ -308,14 +309,19 @@ def links_video_novos(session, product_id, lesson_hash):
             print(f"      [AVISO] Hotmart não devolveu link novo (HTTP {r.status_code if r is not None else 'sem resposta'})")
             return None
         urls = []
+        videos = 0
         for media in r.json().get('medias') or []:
             if media.get('type') != 'VIDEO' or not media.get('url'):
                 continue
+            videos += 1
             page = requests.get(media['url'], headers={'User-Agent': session.headers.get('user-agent', ''), 'Referer': 'https://hotmart.com/'}, timeout=20).text
             m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page, re.S)
             assets = json.loads(m.group(1))['props']['pageProps']['applicationData'].get('mediaAssets') or [] if m else []
             if assets:
                 urls.append(max(assets, key=lambda a: a.get('height') or 0)['url'])
+        if len(urls) < videos:  # página do player mudou ou barrou: é falha, não "aula sem vídeo"
+            print("      [AVISO] Hotmart não devolveu o link de todos os vídeos da aula")
+            return None
         return urls
     except Exception as e:
         print(f"      [AVISO] Erro ao montar link novo: {type(e).__name__}")
@@ -522,10 +528,20 @@ def baixar_arquivo_direto(url, output_path, base_folder=".", session=None):
             if header_name and header_name != real_name and header_name.lower() not in ["material.pdf", "material"]:
                 final_output_path = os.path.join(curr_dir, header_name)
 
-            with open(final_output_path, 'wb') as f:
-                for chunk in r.iter_content(chunk_size=8192):
-                    if chunk:
-                        f.write(chunk)
+            # Grava em .part e só dá o nome final no fim: arquivo cortado não passa por "já baixado"
+            parcial = f'{final_output_path}.{threading.get_ident()}.part'
+            try:
+                with open(parcial, 'wb') as f:
+                    for chunk in r.iter_content(chunk_size=8192):
+                        if chunk:
+                            f.write(chunk)
+                esperado = int(r.headers.get('Content-Length') or 0)
+                if esperado and os.path.getsize(parcial) != esperado:
+                    raise IOError(f'veio {os.path.getsize(parcial)} de {esperado} bytes')
+                os.replace(parcial, final_output_path)
+            finally:
+                if os.path.exists(parcial):
+                    os.remove(parcial)
             if os.path.exists(final_output_path) and os.path.getsize(final_output_path) > 0:
                 mb = os.path.getsize(final_output_path) / (1024 * 1024)
                 print(f"      [MATERIAL] ✓ Baixado: {os.path.basename(final_output_path)} ({mb:.1f} MB)")

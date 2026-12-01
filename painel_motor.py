@@ -1,6 +1,7 @@
 """Motor do painel de download: modos Turbo/Leve, fila de aulas e processos do yt-dlp."""
 import base64
 import collections
+import functools
 import json
 import os
 import re
@@ -46,11 +47,12 @@ def fim_do_periodo(agora, inicio, fim):
 
 def comando_ytdlp(url, saida, modo, leve_kbps=MODOS_PADRAO['leve_kbps']):
     m = MODOS[modo]
-    cmd = [sys.executable, '-m', 'yt_dlp', '--newline', '--no-warnings', '--continue', '-N', str(m['pedacos'])]
+    cmd = [sys.executable, '-m', 'yt_dlp', '--newline', '--no-warnings', '--continue',
+           '--abort-on-unavailable-fragments', '-N', str(m['pedacos'])]
     if modo == 'leve':
         cmd += ['--limit-rate', f"{max(1, leve_kbps // m['pedacos'])}K"]
     return cmd + ['--add-header', 'Referer:https://play.hotmart.com/',
-                  '--add-header', 'Origin:https://play.hotmart.com', '-o', saida, url]
+                  '--add-header', 'Origin:https://play.hotmart.com', '-o', saida, '--', url]
 
 
 def ler_progresso(linha):
@@ -158,7 +160,8 @@ def _reaproveitar_nome_antigo(pasta, titulo):
     for outra in os.listdir(modulo):
         velha = os.path.join(modulo, outra)
         # Só a mesma aula: mesmo número e o nome antigo começa com o nome novo (o lixo vinha no fim)
-        if outra == nome or not outra.startswith(prefixo + titulo) or not os.path.isdir(velha):
+        resto = outra[len(prefixo + titulo):]
+        if outra == nome or not outra.startswith(prefixo + titulo) or 'Dispon' not in resto or not os.path.isdir(velha):
             continue
         videos = [f for f in os.listdir(velha) if f.endswith('.mp4') and not f.endswith('.parcial.mp4')
                   and os.path.getsize(os.path.join(velha, f)) > 10240]
@@ -170,6 +173,15 @@ def _reaproveitar_nome_antigo(pasta, titulo):
         else:
             os.replace(os.path.join(velha, videos[0]), os.path.join(pasta, f'{titulo}.mp4'))
         return
+
+
+def _serial(metodo):
+    """Uma ação de rodar/pausar por vez: sem isso, dois cliques seguidos criam duas rodadas na mesma aula."""
+    @functools.wraps(metodo)
+    def envolto(self, *a, **k):
+        with self._controle:
+            return metodo(self, *a, **k)
+    return envolto
 
 
 def _tem_video(lesson):
@@ -191,6 +203,7 @@ class Motor:
         self.rodando, self.modo_em_uso, self.token_vencido = False, None, False
         self.session = None
         self._lock = threading.Lock()
+        self._controle = threading.RLock()  # ver _serial
         self._local = threading.local()
         self._rodada = None
         self._trabalhadores = []
@@ -216,6 +229,7 @@ class Motor:
             json.dump(self.config, f, ensure_ascii=False, indent=2)
 
     # ---------- curso ----------
+    @_serial
     def carregar_curso(self, data):
         if not data.get('modules') and data.get('productId'):
             # Coleta rápida: a extensão manda só login + produto, e a grade vem da API
@@ -241,6 +255,7 @@ class Motor:
         if estava_rodando:
             self.rodar()
 
+    @_serial
     def atualizar_login(self, token):
         """Troca o login do curso por um mais novo (vindo da extensão) e retoma se parou por login vencido."""
         if not self.data or not token:
@@ -260,18 +275,22 @@ class Motor:
             self.rodar()
         return True
 
+    @_serial
     def definir_pasta(self, nova, mover=True):
         """Troca a pasta de download. Com mover=True, leva junto o curso já baixado (não baixa de novo)."""
         nova = os.path.normpath(str(nova or ''))
-        if not os.path.isabs(nova):
-            raise ValueError('Escolha uma pasta completa, por exemplo D:\\Cursos.')
-        os.makedirs(nova, exist_ok=True)
+        if not os.path.isabs(nova) or nova.startswith('\\\\'):
+            raise ValueError('Escolha uma pasta deste computador, por exemplo D:\\Cursos.')
+        antiga = self.base
+        if antiga and os.path.normcase(os.path.commonpath([nova, antiga])) == os.path.normcase(antiga):
+            raise ValueError('A pasta nova não pode ficar dentro da pasta do curso.')
         estava_rodando = self.rodando
-        self.pausar()
         self.movendo = True
         try:
-            antiga = self.base
-            self.raiz = self.config['pasta'] = nova
+            self.pausar()
+            if any(t.is_alive() for t in self._trabalhadores):
+                raise ValueError('Ainda terminando um download. Tente de novo em alguns segundos.')
+            os.makedirs(nova, exist_ok=True)
             if self.data:
                 base = os.path.join(nova, os.path.basename(antiga))
                 if mover and os.path.isdir(antiga) and not os.path.exists(base):
@@ -281,12 +300,14 @@ class Motor:
                     json.dump(self.data, f, ensure_ascii=False, indent=2)
                 self.config['ultimo_curso'] = os.path.join(base, 'curso.json')
                 self._montar(self.data, base)
+            self.raiz = self.config['pasta'] = nova
             self._salvar_config()
         finally:
             self.movendo = False
-        if estava_rodando:
-            self.rodar()
+            if estava_rodando:
+                self.rodar()
 
+    @_serial
     def definir_modos(self, turbo_aulas, leve_kbps):
         self.config['modos'] = {'turbo_aulas': min(6, max(1, int(turbo_aulas))),
                                 'leve_kbps': min(20000, max(128, int(leve_kbps)))}
@@ -355,6 +376,7 @@ class Motor:
         self._salvar_config()
         self._aplicar_modo()
 
+    @_serial
     def _aplicar_modo(self):
         if self.rodando and self.modo() != self.modo_em_uso:
             self.pausar()
@@ -364,11 +386,12 @@ class Motor:
         while True:
             time.sleep(segundos)
             try:
-                if self.rodando and self._token_venceu():
-                    self.pausar()
-                    self._login_vencido()
-                else:
-                    self._aplicar_modo()
+                with self._controle:
+                    if self.rodando and self._token_venceu():
+                        self.pausar()
+                        self._login_vencido()
+                    else:
+                        self._aplicar_modo()
             except Exception as e:  # o relógio não pode morrer
                 loga(self.base or self.raiz, 'ERROR', f'Relógio do painel: {e}')
 
@@ -388,6 +411,7 @@ class Motor:
         """Sinal de parada da rodada atual (sem rodada: já parado)."""
         return self._rodada.parar if self._rodada else _PARADO
 
+    @_serial
     def rodar(self):
         with self._lock:
             if not self.data or self.rodando or self.movendo:
@@ -407,6 +431,7 @@ class Motor:
         for t in self._trabalhadores:
             t.start()
 
+    @_serial
     def pausar(self):
         with self._lock:
             if self._rodada:
@@ -423,6 +448,7 @@ class Motor:
                 if a['status'] == 'baixando':
                     a['status'] = 'falta'
 
+    @_serial
     def tentar_falhas(self):
         with self._lock:
             for a in self.aulas:

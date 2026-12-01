@@ -73,3 +73,26 @@ def test_anexos_pela_api_pede_link_sem_cabecalho_club():
 
 def test_anexos_pela_api_sem_resposta():
     assert hotmark.anexos_pela_api(SessaoFalsa({}), '123', 'h1') == []
+
+
+def test_links_video_novos_sem_link_na_midia_e_falha(monkeypatch):
+    class R:
+        status_code, text = 200, '<html>desafio anti-robô</html>'
+
+        def json(self):
+            return {'medias': [{'type': 'VIDEO', 'url': 'https://player/x'}]}
+    monkeypatch.setattr(hotmark.requests, 'get', lambda *a, **k: R())
+    assert hotmark.links_video_novos(SessaoFalsa({}), '1', 'h') is None  # não é "aula sem vídeo"
+
+
+def test_anexo_cortado_nao_fica_como_baixado(tmp_path, monkeypatch):
+    class R:
+        status_code, headers = 200, {'Content-Type': 'application/pdf', 'Content-Length': '5000'}
+
+        def iter_content(self, chunk_size):
+            yield b'x' * 2000
+            raise ConnectionError('caiu')
+    monkeypatch.setattr(hotmark.requests, 'get', lambda *a, **k: R())
+    destino = tmp_path / 'Guia.pdf'
+    assert not hotmark.baixar_arquivo_direto('https://cdn/Guia.pdf', str(destino), str(tmp_path))
+    assert not destino.exists()

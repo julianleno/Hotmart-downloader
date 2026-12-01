@@ -82,3 +82,9 @@ def test_estimar_eta():
     from painel_motor import estimar_eta
     assert estimar_eta(600, 1, 10) is None
     assert estimar_eta(600, 3, 9) == 1800
+
+
+def test_ytdlp_url_depois_de_dois_tracos_e_sem_pedaco_faltando():
+    c = comando_ytdlp('--config-locations=x', 'S.mp4', 'turbo')
+    assert c[-2:] == ['--', '--config-locations=x']  # link nunca vira opção do yt-dlp
+    assert '--abort-on-unavailable-fragments' in c

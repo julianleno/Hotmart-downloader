@@ -354,3 +354,78 @@ def test_aula_com_varios_videos_baixa_todos(tmp_path, monkeypatch):
                       ('u/v2', 'A0 (2).mp4'), ('u/v3', 'A0 (3).mp4'), ('u/v1', 'A0.mp4')]
     assert sorted(os.listdir(m.aulas[0]['pasta'])) == ['A0 (2).mp4', 'A0 (3).mp4', 'A0.mp4']
     assert m.estado()['aulas'][0]['status'] == 'baixada'
+
+
+def test_nao_reaproveita_video_de_outra_aula_com_nome_parecido(tmp_path, monkeypatch):
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    c = curso()
+    c['modules'][0]['lessons'][1]['title'] = 'A1 2'
+    m.carregar_curso(c)
+    outra = m.aulas[1]['pasta']
+    os.makedirs(outra); grava(os.path.join(outra, 'A1 2.mp4'))
+    c['modules'][0]['lessons'][1]['title'] = 'A1'  # "Live" não pode roubar o vídeo da "Live 2"
+    m.carregar_curso(c)
+    assert m.aulas[1]['status'] == 'falta' and os.path.isfile(os.path.join(outra, 'A1 2.mp4'))
+
+
+def test_pasta_dentro_do_curso_ou_de_rede_recusada(tmp_path, monkeypatch):
+    import pytest
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    m.carregar_curso(curso())
+    raiz = m.raiz
+    for ruim in [os.path.join(m.base, 'sub'), r'\servidor\share\x']:
+        with pytest.raises(ValueError):
+            m.definir_pasta(ruim)
+        assert m.raiz == raiz and m.config.get('pasta') in (None, raiz)
+
+
+def test_pasta_nao_muda_se_mover_falhar(tmp_path, monkeypatch):
+    import pytest
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    m.carregar_curso(curso())
+    os.makedirs(m.base, exist_ok=True)
+    raiz = m.raiz
+
+    def falha(*a):
+        raise OSError('disco cheio')
+    monkeypatch.setattr(painel_motor.shutil, 'move', falha)
+    with pytest.raises(OSError):
+        m.definir_pasta(str(tmp_path / 'Nova'))
+    assert m.raiz == raiz and m.config.get('pasta') in (None, raiz) and not m.movendo
+
+
+def test_trocas_de_modo_seguidas_nao_baixam_a_mesma_aula_duas_vezes(tmp_path, monkeypatch):
+    ativos, dobrou, trava = set(), [], threading.Lock()
+    liberar = threading.Event()
+
+    def baixar(url, saida, modo, p):
+        with trava:
+            if saida in ativos:
+                dobrou.append(saida)
+            ativos.add(saida)
+        try:
+            while not liberar.is_set():
+                if painel_motor._PARADO.is_set() and m._local.rodada.parar.is_set():
+                    return False, 'pausado'
+                time.sleep(0.005)
+            grava(saida)
+            return True, 'OK'
+        finally:
+            with trava:
+                ativos.discard(saida)
+
+    m = novo_motor(tmp_path, monkeypatch, baixar)
+    m.config['modos']['turbo_aulas'] = 3
+    m.carregar_curso(curso())
+    m.definir_turbo(True)
+    m.rodar()
+    esperar(lambda: len(ativos) == 3)
+
+    def mexe():
+        for i in range(5):
+            m.definir_modos(2 + i % 2, 1024)
+    ts = [threading.Thread(target=mexe) for _ in range(3)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    liberar.set()
+    assert esperar(lambda: not m.estado()['rodando'], 15)
+    assert dobrou == [] and m.estado()['contagem']['baixada'] == 3
