@@ -346,7 +346,8 @@ class Motor:
                 'rodando': self.rodando,
                 'modo': self.modo(),
                 'turbo_auto': dict(self.config['auto']),
-                'turbo_manual_ate': manual[1].strftime('%d/%m %H:%M') if manual else None,
+                'turbo_manual_ate': (None if not manual else 'sem prazo' if manual[1] == datetime.max
+                                     else manual[1].strftime('%d/%m %H:%M')),
                 'token_valido_ate': validade.strftime('%d/%m/%Y %H:%M') if validade else None,
                 'token_vencido': self.token_vencido or self._token_venceu(),
                 'contagem': {k: contagem.get(k, 0) for k in ('baixada', 'baixando', 'falhou', 'falta')},

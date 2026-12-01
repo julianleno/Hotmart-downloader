@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hotmart Token & Video Grabber</title>
+  <title>Hot Downloader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
@@ -11,10 +13,10 @@
     <!-- Header -->
     <header class="header">
       <div class="logo-area">
-        <div class="icon-flame">🔥</div>
+        <div class="icon-flame" aria-hidden="true"><img src="icons/icon-48.png" width="28" height="28" alt=""></div>
         <div>
-          <h1>Hotmart Grabber</h1>
-          <p class="subtitle">Catalogador 2026</p>
+          <h1>Hot Downloader</h1>
+          <p class="subtitle">Coleta o curso e manda pro painel</p>
         </div>
       </div>
       <div class="header-controls">
@@ -79,15 +81,15 @@
           </p>
         </div>
 
-        <button id="downloadCourseJsonBtn" class="btn btn-emerald btn-full" style="margin-top: 6px;">
-          💾 3. SALVAR CURSO.JSON
+        <button id="sendToPanelBtn" class="btn btn-emerald btn-full" style="margin-top: 6px;" title="Manda o curso direto para o painel do Hot Downloader">
+          3. Enviar para o painel
         </button>
         <div style="display: flex; gap: 6px; margin-top: 6px;">
-          <button id="sendToPanelBtn" class="btn btn-accent" style="flex: 1;" title="Manda o curso direto para o painel de download">
-            📤 Enviar para o painel
+          <button id="openPanelBtn" class="btn btn-secondary" style="flex: 1;" title="Abre o painel do Hot Downloader numa aba">
+            Abrir painel
           </button>
-          <button id="openPanelBtn" class="btn btn-secondary" style="flex: 1;" title="Abre o painel de download numa aba">
-            🖥️ Abrir painel
+          <button id="downloadCourseJsonBtn" class="btn btn-secondary" style="flex: 1;" title="Salva o curso.json para usar no modo terminal (hotmark.py)">
+            Salvar curso.json
           </button>
         </div>
       </section>

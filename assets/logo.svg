@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hot Downloader">
+  <defs>
+    <linearGradient id="calor" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#B91C1C"/>
+      <stop offset=".45" stop-color="#F25C05"/>
+      <stop offset="1" stop-color="#FFB020"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="#16110E"/>
+  <path fill="url(#calor)" d="M33 5c2 9 9 14 13 20 4 5 6 10 6 15 0 11-9 19-20 19S12 51 12 40c0-7 3-12 8-17 0 5 2 8 5 10-1-11 3-20 8-28z"/>
+  <path fill="none" stroke="#FFE9B0" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" d="M32 28v19M23.5 39.5 32 48l8.5-8.5"/>
+</svg>

@@ -1,4 +1,8 @@
-# 🎓 Hotmart Course Downloader
+<p align="center"><img src="assets/logo-256.png" width="112" alt="Hot Downloader"></p>
+
+<h1 align="center">Hot Downloader</h1>
+
+<p align="center">Baixa cursos da Hotmart Club com um painel no navegador: pausa, continua e acelera de madrugada.</p>
 
 > **Projeto para fins educacionais.** Serve para estudar automação de navegador, streaming HLS e
 > downloads paralelos. Use apenas em cursos que você comprou e tem acesso legítimo, e respeite os
@@ -8,7 +12,7 @@ Baixa um curso da **Hotmart Club** para o seu computador: vídeos, descrições 
 em pastas por módulo e aula. Funciona em duas partes:
 
 1. Uma **extensão de navegador** que cataloga o curso (módulos, aulas, vídeos, materiais).
-2. Um **painel no navegador** (ou o script de terminal) que faz o download.
+2. O **painel do Hot Downloader** no navegador (ou o script de terminal) que faz o download.
 
 Fork de [markssants/Baixador-de-Curso-Hotmart](https://github.com/markssants/Baixador-de-Curso-Hotmart).
 
@@ -16,7 +20,7 @@ Fork de [markssants/Baixador-de-Curso-Hotmart](https://github.com/markssants/Bai
 
 ## ⚡ O que ele faz
 
-- **Painel no navegador** com Rodar, Pausar e Continuar: você para hoje e continua amanhã do ponto onde parou, inclusive no meio de um vídeo.
+- **Painel no navegador** com mapa de calor de todas as aulas (fria = falta, brasa = baixando, incandescente = baixada) e Rodar, Pausar e Continuar: você para hoje e continua amanhã do ponto onde parou, inclusive no meio de um vídeo.
 - **Download em pedaços paralelos** (estilo IDM) com o [yt-dlp](https://github.com/yt-dlp/yt-dlp). Teste real: 13,8 MB/s com 8 pedaços contra 2,8 MB/s com 1; um vídeo de 1 hora em 11 segundos.
 - **Modo Turbo e modo Leve:**
 
@@ -73,8 +77,8 @@ nada perceptível. Para desfazer: `python painel.py --desinstalar`. Para abrir s
 2. No popup da extensão:
    - **🔍 1. Escanear Grade** — cataloga módulos e aulas. Desmarque os módulos que não quiser.
    - **🤖 2. Coletar Vídeos (Auto)** — o robô passa pelas aulas coletando vídeos, descrições e materiais. Deixe a aba aberta até terminar.
-   - **📤 Enviar para o painel** — manda o curso direto para o painel.
-   - **🖥️ Abrir painel** — abre o painel numa aba.
+   - **3. Enviar para o painel** — manda o curso direto para o painel.
+   - **Abrir painel** — abre o painel numa aba.
 
 ### 4. Baixe pelo painel
 
@@ -89,7 +93,7 @@ nada perceptível. Para desfazer: `python painel.py --desinstalar`. Para abrir s
 
 ## 💻 Modo terminal (alternativo)
 
-No popup, use **💾 3. SALVAR CURSO.JSON** e rode:
+No popup, use **Salvar curso.json** e rode:
 
 ```bash
 python hotmark.py "caminho/para/curso.json"
