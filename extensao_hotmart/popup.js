@@ -1,4 +1,4 @@
-// Popup do Hot Downloader
+// Popup do Baixai
 
 document.addEventListener("DOMContentLoaded", async () => {
   const captureToggle = document.getElementById("captureToggle");
@@ -349,7 +349,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  // ---------- Hot Downloader: curso da aba atual, enviado só com login + produto ----------
+  // ---------- Baixai: curso da aba atual, enviado só com login + produto ----------
   const sendApiBtn = document.getElementById("sendApiBtn");
   const hdCurso = document.getElementById("hdCurso");
   const hdLogin = document.getElementById("hdLogin");

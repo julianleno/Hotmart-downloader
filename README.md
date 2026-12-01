@@ -1,8 +1,10 @@
-<p align="center"><img src="assets/logo-256.png" width="112" alt="Hot Downloader"></p>
+<p align="center"><img src="assets/logo-256.png" width="112" alt="Baixai"></p>
 
-<h1 align="center">Hot Downloader</h1>
+<h1 align="center">Baixai</h1>
 
-<p align="center">Baixa cursos da Hotmart Club com um painel no navegador: pausa, continua e acelera de madrugada.</p>
+<p align="center">Baixa cursos da Hotmart Club com um painel no navegador: vitrine com todos os seus cursos, pausa, continua e acelera de madrugada.</p>
+
+<p align="center"><sub>Antes se chamava Hot Downloader.</sub></p>
 
 > **Projeto para fins educacionais.** Serve para estudar automação de navegador, streaming HLS e
 > downloads paralelos. Use apenas em cursos que você comprou e tem acesso legítimo, e respeite os
@@ -12,7 +14,7 @@ Baixa um curso da **Hotmart Club** para o seu computador: vídeos, descrições 
 em pastas por módulo e aula. Funciona em duas partes:
 
 1. Uma **extensão de navegador** que cataloga o curso (módulos, aulas, vídeos, materiais).
-2. O **painel do Hot Downloader** no navegador (ou o script de terminal) que faz o download.
+2. O **painel do Baixai** no navegador (ou o script de terminal) que faz o download.
 
 Fork de [markssants/Baixador-de-Curso-Hotmart](https://github.com/markssants/Baixador-de-Curso-Hotmart).
 

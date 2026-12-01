@@ -187,3 +187,22 @@ def test_rotas_da_vitrine():
     pedir(porta, '/baixar_curso', ext, b'{"pasta": "A"}')
     assert motor.chamadas == [('ver_curso', ('A',)), ('baixar_curso', ('A',))]
     srv.shutdown()
+
+
+def test_nome_antigo_sumiu():
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    arquivos = ['painel.py', 'painel_motor.py', 'hotmark.py'] + [
+        os.path.join('extensao_hotmart', f) for f in os.listdir(os.path.join(raiz, 'extensao_hotmart')) if '.' in f]
+    com_nome_antigo = [f for f in arquivos if f.endswith(('.py', '.js', '.json', '.html', '.css'))
+                       and any('Hot Downloader' in linha and 'ATALHO_ANTIGO' not in linha
+                               for linha in open(os.path.join(raiz, f), encoding='utf-8'))]
+    assert com_nome_antigo == []
+
+
+def test_desinstalar_apaga_atalho_novo_e_antigo(tmp_path, monkeypatch):
+    import painel
+    monkeypatch.setattr(painel, '_pasta_inicializar', lambda: str(tmp_path))
+    for nome in ('Baixai.lnk', 'Hot Downloader.lnk'):
+        (tmp_path / nome).write_bytes(b'x')
+    painel.desinstalar()
+    assert list(tmp_path.iterdir()) == []

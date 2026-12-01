@@ -1,4 +1,4 @@
-"""Hot Downloader — painel de download no navegador: http://127.0.0.1:8765
+"""Baixai — painel de download no navegador: http://127.0.0.1:8765
 
 python painel.py               abre o painel (e o navegador)
 python painel.py --instalar    liga o painel junto com o Windows, escondido
@@ -17,14 +17,15 @@ from painel_motor import AQUI, Motor
 
 PORTA = 8765
 LIMITE_CORPO = 20 * 1024 * 1024
-ATALHO = 'Hot Downloader.lnk'
+ATALHO = 'Baixai.lnk'
+ATALHO_ANTIGO = 'Hot Downloader.lnk'  # nome de antes do Baixai
 
 PAGINA = r"""<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hot Downloader</title>
+<title>Baixai</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='c' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23B91C1C'/%3E%3Cstop offset='.45' stop-color='%23F25C05'/%3E%3Cstop offset='1' stop-color='%23FFB020'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='%2316110E'/%3E%3Cpath fill='url(%23c)' d='M33 5c2 9 9 14 13 20 4 5 6 10 6 15 0 11-9 19-20 19S12 51 12 40c0-7 3-12 8-17 0 5 2 8 5 10-1-11 3-20 8-28z'/%3E%3Cpath fill='none' stroke='%23FFE9B0' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round' d='M32 28v19M23.5 39.5 32 48l8.5-8.5'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -163,14 +164,14 @@ body.acendeu .marca svg{animation:acende .9s cubic-bezier(.3,1.5,.5,1)}
   <header class="topo">
     <div class="marca">
       <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="calor" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#B91C1C"/><stop offset=".45" stop-color="#F25C05"/><stop offset="1" stop-color="#FFB020"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="#16110E"/><path fill="url(#calor)" d="M33 5c2 9 9 14 13 20 4 5 6 10 6 15 0 11-9 19-20 19S12 51 12 40c0-7 3-12 8-17 0 5 2 8 5 10-1-11 3-20 8-28z"/><path fill="none" stroke="#FFE9B0" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" d="M32 28v19M23.5 39.5 32 48l8.5-8.5"/></svg>
-      <span class="nome">Hot Downloader</span>
+      <span class="nome">Baixai</span>
     </div>
     <div class="login" id="login"></div>
   </header>
   <div id="aviso"></div>
 
   <section class="curso">
-    <h1 id="curso">Hot Downloader</h1>
+    <h1 id="curso">Baixai</h1>
     <p class="resumo" id="resumo"></p>
     <div class="mapa" id="mapa" aria-hidden="true" hidden></div>
     <ul class="legenda" id="legenda" hidden>
@@ -478,7 +479,7 @@ def escolher_pasta(inicial):
     python = os.path.join(os.path.dirname(sys.executable), 'python.exe')
     codigo = ("import sys, tkinter; from tkinter import filedialog; r = tkinter.Tk(); r.withdraw(); "
               "r.attributes('-topmost', True); "
-              "print(filedialog.askdirectory(initialdir=sys.argv[1], title='Pasta de download do Hot Downloader') or '')")
+              "print(filedialog.askdirectory(initialdir=sys.argv[1], title='Pasta de download do Baixai') or '')")
     r = subprocess.run([python if os.path.isfile(python) else sys.executable, '-c', codigo, inicial],
                        capture_output=True, text=True, encoding='utf-8', timeout=900,
                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -500,6 +501,7 @@ def _pasta_inicializar():
 
 def instalar():
     pythonw = os.path.join(os.path.dirname(sys.executable), 'pythonw.exe')
+    _apagar_atalho_antigo()
     atalho = os.path.join(_pasta_inicializar(), ATALHO)
     script = os.path.join(AQUI, 'painel.py')
     ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:ATALHO);"
@@ -512,7 +514,14 @@ def instalar():
     print(f'Pronto: o painel liga junto com o Windows e já está rodando em http://127.0.0.1:{PORTA}')
 
 
+def _apagar_atalho_antigo():
+    antigo = os.path.join(_pasta_inicializar(), ATALHO_ANTIGO)
+    if os.path.exists(antigo):
+        os.remove(antigo)
+
+
 def desinstalar():
+    _apagar_atalho_antigo()
     atalho = os.path.join(_pasta_inicializar(), ATALHO)
     if os.path.exists(atalho):
         os.remove(atalho)

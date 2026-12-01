@@ -271,7 +271,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-// Hot Downloader: todo login novo vai para o painel. O painel só aceita se for mais novo que o atual
+// Baixai: todo login novo vai para o painel. O painel só aceita se for mais novo que o atual
 // e, se o download tinha parado por login vencido, continua sozinho.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local" || !changes.token || !changes.token.newValue) return;

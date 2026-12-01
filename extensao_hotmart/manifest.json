@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Hot Downloader",
-  "version": "1.4.0",
-  "description": "Coleta a grade, os vídeos e os materiais de um curso da Hotmart e envia para o painel do Hot Downloader.",
+  "name": "Baixai",
+  "version": "2.0.0",
+  "description": "Coleta a grade, os vídeos e os materiais de um curso da Hotmart e envia para o painel do Baixai.",
   "permissions": [
     "storage",
     "webRequest",
@@ -43,7 +43,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Hot Downloader",
+    "default_title": "Baixai",
     "default_icon": {
       "16": "icons/icon-16.png",
       "48": "icons/icon-48.png",
