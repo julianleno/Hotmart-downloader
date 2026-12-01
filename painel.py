@@ -152,6 +152,8 @@ h2{font:700 22px/1.15 var(--titulo);margin:0;overflow-wrap:anywhere}
 .leiame ol{margin:0;padding-left:22px;display:grid;gap:4px;font-size:14px}
 .psiu{margin:4px 0 0;padding-top:10px;border-top:1px dashed var(--escuro);font-size:13.5px;color:var(--apagado)}
 .psiu b{color:var(--texto)}
+.segredos{margin:0;padding-left:18px;display:grid;gap:3px;font-size:13.5px}
+.segredos code{font:16px/1 var(--crt);color:var(--texto)}
 
 .campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
 .campo{display:grid;gap:8px;align-content:start;font-size:14px;min-width:0;padding:12px;border:1px solid var(--escuro);box-shadow:inset 1px 1px 0 var(--luz)}
@@ -362,6 +364,14 @@ body.arcade .fundo{filter:saturate(1.6) hue-rotate(-25deg) contrast(1.15)}
             <label>Fora do Turbo, até <select id="leveKbps" aria-label="Limite de banda fora do Turbo">
               <option value="256">256 KB/s</option><option value="512">512 KB/s</option><option value="1024">1 MB/s</option>
               <option value="2048">2 MB/s</option><option value="5120">5 MB/s</option><option value="10240">10 MB/s</option></select></label></div>
+          <div class="campo"><b>Segredos</b>
+            <ul class="segredos">
+              <li>↑ ↑ ↓ ↓ ← → ← → B A</li>
+              <li>O logo gosta de cliques. Muitos cliques.</li>
+              <li>O terminal do curso aceita comandos: comece por <code>help</code>.</li>
+              <li>Tente fechar uma janela.</li>
+              <li>Termine um curso com o painel aberto.</li>
+            </ul></div>
         </div>
       </div>
     </section>
