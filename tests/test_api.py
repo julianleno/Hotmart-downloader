@@ -53,3 +53,23 @@ def test_descricao_pela_api():
     s = SessaoFalsa({'/v2/web/lessons/h1': Resposta(200, {'content': '<p>Oi</p>'})})
     assert hotmark.descricao_pela_api(s, '123', 'h1') == '<p>Oi</p>'
     assert hotmark.descricao_pela_api(SessaoFalsa({}), '123', 'h1') == ''
+
+
+def test_anexos_pela_api_pede_link_sem_cabecalho_club():
+    s = SessaoFalsa({
+        '/v1/pages/h1/complementary-content': Resposta(200, {'attachments': [
+            {'fileMembershipId': 'b', 'fileName': 'Planilha.xlsx', 'fileOrder': 2},
+            {'fileMembershipId': 'a', 'fileName': 'Guia.pdf', 'fileOrder': 1}]}),
+        '/rest/v3/attachment/a/download': Resposta(200, {'directDownloadUrl': 'https://cdn/Guia.pdf'}),
+        '/rest/v3/attachment/b/download': Resposta(403, {}),
+    })
+    anexos = hotmark.anexos_pela_api(s, '123', 'h1')
+    assert anexos == [{'fileName': 'Guia.pdf', 'fileMembershipId': 'a', 'url': 'https://cdn/Guia.pdf'},
+                      {'fileName': 'Planilha.xlsx', 'fileMembershipId': 'b', 'url': ''}]
+    url, headers = s.pedidos[1]
+    assert url == 'https://api-club-hot-club-api.cb.hotmart.com/rest/v3/attachment/a/download'
+    assert headers == {'club': None, 'x-product-id': '123'}  # com 'club' a Hotmart devolve 403
+
+
+def test_anexos_pela_api_sem_resposta():
+    assert hotmark.anexos_pela_api(SessaoFalsa({}), '123', 'h1') == []

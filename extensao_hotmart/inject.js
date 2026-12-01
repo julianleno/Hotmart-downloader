@@ -122,7 +122,6 @@
   async function resolveDownloadUrl(fileId) {
     if (!fileId) return "";
     const token = getStoredToken();
-    const sub = getSubdomain();
 
     const headers = {
       'Accept': 'application/json, text/plain, */*'
@@ -130,26 +129,17 @@
     if (token) {
       headers['Authorization'] = token.startsWith("Bearer ") ? token : `Bearer ${token}`;
     }
-    if (sub) {
-      headers['Club'] = sub;
-    }
+    // Igual à página da Hotmart: login + produto, sem o cabeçalho Club (com ele dá 403)
+    const produto = (location.pathname.match(/\/products\/(\d+)/) || [])[1];
+    if (produto) headers['x-product-id'] = produto;
 
-    const endpoints = [
-      `https://api-club.hotmart.com/hot-club-api/rest/v3/attachment/${fileId}/download`,
-      `/hot-club-api/rest/v3/attachment/${fileId}/download`,
-      `https://${sub}.club.hotmart.com/hot-club-api/rest/v3/attachment/${fileId}/download`
-    ];
-
-    for (const ep of endpoints) {
-      try {
-        const res = await fetch(ep, { headers, credentials: 'include' });
-        if (res.ok) {
-          const json = await res.json();
-          const dlUrl = json.directDownloadUrl || json.downloadUrl || json.url || "";
-          if (dlUrl && dlUrl.startsWith("http")) return dlUrl;
-        }
-      } catch (e) {}
-    }
+    try {
+      const res = await fetch(`https://api-club-hot-club-api.cb.hotmart.com/rest/v3/attachment/${fileId}/download`, { headers });
+      if (res.ok) {
+        const dlUrl = (await res.json()).directDownloadUrl || "";
+        if (dlUrl.startsWith("http")) return dlUrl;
+      }
+    } catch (e) {}
     return "";
   }
 

@@ -11,7 +11,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 
-from hotmark import (baixar_materiais_da_aula, curso_pela_api, descricao_pela_api, links_video_novos, loga,
+from hotmark import (anexos_pela_api, baixar_materiais_da_aula, curso_pela_api, descricao_pela_api, links_video_novos, loga,
                      pasta_da_aula, salvar_descricao, sanitize_filename, sessao_hotmart)
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -465,6 +465,10 @@ class Motor:
                 lesson['description'] = descricao_pela_api(self.session, product.group(1), lesson['hash'])
             if lesson.get('description'):
                 salvar_descricao(pasta, lesson['description'])
+            if lesson.get('hash') and product:
+                # link assinado vence: pede na hora e não guarda no curso.json
+                anexos = anexos_pela_api(self.session, product.group(1), lesson['hash'])
+                lesson = {**lesson, 'attachments': anexos or lesson.get('attachments') or []}
             baixar_materiais_da_aula(pasta, lesson, self.session, self.base)
         except Exception as e:
             loga(self.base, 'ERROR', f'Materiais de {aula["titulo"]}: {e}')

@@ -357,6 +357,32 @@ def descricao_pela_api(session, product_id, lesson_hash):
         return ''
 
 
+ANEXO_HOTMART = 'https://api-club-hot-club-api.cb.hotmart.com/rest/v3/attachment/{}/download'
+
+
+def link_do_anexo(session, product_id, file_id):
+    """Link assinado (CloudFront) para baixar um anexo da Hotmart ('' se não deu)."""
+    try:
+        # Igual à página: login + produto. Com o cabeçalho 'club' a Hotmart devolve 403.
+        r = session.get(ANEXO_HOTMART.format(file_id), headers={'club': None, 'x-product-id': product_id}, timeout=20)
+        return (r.json().get('directDownloadUrl') or '') if r.status_code == 200 else ''
+    except Exception:
+        return ''
+
+
+def anexos_pela_api(session, product_id, lesson_hash):
+    """Anexos da aula com link de download pronto, na ordem da página ([] se a API não respondeu)."""
+    try:
+        r = session.get(f'{GATEWAY_HOTMART}/v1/pages/{lesson_hash}/complementary-content',
+                        headers={'x-product-id': product_id}, timeout=20)
+        lista = (r.json().get('attachments') or []) if r.status_code == 200 else []
+    except Exception:
+        return []
+    return [{'fileName': a.get('fileName'), 'fileMembershipId': a.get('fileMembershipId'),
+             'url': link_do_anexo(session, product_id, a.get('fileMembershipId'))}
+            for a in sorted(lista, key=lambda a: a.get('fileOrder') or 0)]
+
+
 def link_exportacao_google(url):
     """docs.google.com/<tipo>/d/<id>/edit -> (link de exportação, extensão). Só funciona se o arquivo estiver público."""
     m = re.search(r'docs\.google\.com/(document|spreadsheets|presentation)/d/([\w-]+)', url or '')
@@ -564,17 +590,10 @@ def baixar_materiais_da_aula(lesson_folder_path, lesson, session, base_folder=".
                 if ok:
                     baixou_algo = True
             elif att_id and session:
-                try:
-                    att_resp = session.get(f'https://api-club.hotmart.com/hot-club-api/rest/v3/attachment/{att_id}/download', timeout=20)
-                    if att_resp.status_code == 200:
-                        info = att_resp.json()
-                        d_url = info.get('directDownloadUrl')
-                        if d_url:
-                            ok = baixar_arquivo_direto(d_url, fpath, base_folder, session)
-                            if ok:
-                                baixou_algo = True
-                except Exception:
-                    pass
+                produto = re.search(r'/products/(\d+)/', lesson.get('url', ''))
+                d_url = link_do_anexo(session, produto.group(1), att_id) if produto else ''
+                if d_url and baixar_arquivo_direto(d_url, fpath, base_folder, session):
+                    baixou_algo = True
 
     return baixou_algo
 

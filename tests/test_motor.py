@@ -36,6 +36,7 @@ def esperar(cond, seg=5):
 def novo_motor(tmp_path, monkeypatch, baixar):
     monkeypatch.setattr(painel_motor, 'links_video_novos', lambda s, p, h: [f'https://novo/{h}.m3u8'])
     monkeypatch.setattr(painel_motor, 'baixar_materiais_da_aula', lambda *a, **k: False)
+    monkeypatch.setattr(painel_motor, 'anexos_pela_api', lambda *a, **k: [])
     m = Motor(raiz=str(tmp_path / 'Cursos'), baixar_video=baixar,
               config_path=str(tmp_path / 'cfg.json'), relogio_segundos=None)
     m.config['auto']['ativo'] = False  # modo Leve fixo (1 trabalhador), independente da hora do teste

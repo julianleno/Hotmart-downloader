@@ -37,7 +37,7 @@ Fork de [markssants/Baixador-de-Curso-Hotmart](https://github.com/markssants/Bai
 - **Pasta de download à sua escolha**, levando junto o que já baixou.
 - **Assistir ou abrir a pasta** de cada aula direto no painel.
 - **Link novo para cada vídeo:** os links de vídeo da Hotmart vencem em ~8 minutos; o download pede um link recém-assinado antes de cada vídeo.
-- **Descrições** em `descricao.txt` e **materiais**: anexos, PDFs, Google Drive e Google Docs/Planilhas/Apresentações públicos (exportados como PDF/XLSX).
+- **Descrições** em `descricao.txt` e **materiais** em `Materiais/`: anexos da Hotmart (planilhas, PDFs etc.), PDFs, Google Drive e Google Docs/Planilhas/Apresentações públicos (exportados como PDF/XLSX).
 - **Pula o que já baixou:** só conta como baixado o vídeo inteiro; download interrompido continua de onde parou.
 
 ---
@@ -151,7 +151,6 @@ python -m pytest tests -q
 
 ### Limitações conhecidas
 
-- Anexos hospedados na própria Hotmart que exigem o login da página podem não baixar (a API recusa o login coletado com 403).
 - Pastas do Google Drive na descrição não são baixadas; arquivos privados do Google Docs são pulados.
 - Aula com mais de um vídeo: só o primeiro é baixado.
 
