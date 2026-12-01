@@ -132,7 +132,11 @@ python -m pytest tests -q
 
 ## ❓ Problemas comuns
 
-**Aula com "403 (link recusado)".** O link do vídeo venceu ou o login venceu. Clique em **Tentar falhas de novo**; se o painel disser que o login venceu, colete o curso de novo pela extensão.
+**O painel avisa que o login venceu.** O login coletado pela extensão vale alguns dias. Colete o curso de novo e clique em **Enviar para o painel**; o que já baixou continua salvo.
+
+**Aula falhou com "não consegui pedir o link do vídeo".** A internet caiu no meio do download. Quando voltar, clique em **Tentar falhas de novo**.
+
+**Download pelo painel e pelo terminal ao mesmo tempo.** Use um só: os dois gravam nas mesmas pastas.
 
 **"Painel desligado" na extensão.** Rode `python painel.py --instalar` (ou `python painel.py`).
 
