@@ -20,6 +20,7 @@ Fork de [markssants/Baixador-de-Curso-Hotmart](https://github.com/markssants/Bai
 
 ## ⚡ O que ele faz
 
+- **Curso em 1 clique:** com uma aula aberta, a extensão manda o curso e o painel monta a grade inteira pela API da Hotmart em segundos.
 - **Painel no navegador** com mapa de calor de todas as aulas (fria = falta, brasa = baixando, incandescente = baixada) e Rodar, Pausar e Continuar: você para hoje e continua amanhã do ponto onde parou, inclusive no meio de um vídeo.
 - **Download em pedaços paralelos** (estilo IDM) com o [yt-dlp](https://github.com/yt-dlp/yt-dlp). Teste real: 13,8 MB/s com 8 pedaços contra 2,8 MB/s com 1; um vídeo de 1 hora em 11 segundos.
 - **Modo Turbo e modo Leve:**
@@ -30,6 +31,11 @@ Fork de [markssants/Baixador-de-Curso-Hotmart](https://github.com/markssants/Bai
   | Leve | 1 | 2 | ~1 MB/s | abaixo do normal |
 
   O Turbo liga sozinho de madrugada (padrão: 0h às 7h, ajustável) e você liga ou desliga na hora pelo interruptor.
+  Em **Ajustes** você muda quantas aulas o Turbo baixa ao mesmo tempo e o limite de banda do Leve.
+- **Velocidade e tempo restante** enquanto baixa, e **aviso do Windows** quando termina ou quando o login vence.
+- **Login renovado sozinho:** abrir qualquer aula da Hotmart com a extensão ligada manda o login novo ao painel, que continua o download.
+- **Pasta de download à sua escolha**, levando junto o que já baixou.
+- **Assistir ou abrir a pasta** de cada aula direto no painel.
 - **Link novo para cada vídeo:** os links de vídeo da Hotmart vencem em ~8 minutos; o download pede um link recém-assinado antes de cada vídeo.
 - **Descrições** em `descricao.txt` e **materiais**: anexos, PDFs, Google Drive e Google Docs/Planilhas/Apresentações públicos (exportados como PDF/XLSX).
 - **Pula o que já baixou:** só conta como baixado o vídeo inteiro; download interrompido continua de onde parou.
@@ -71,29 +77,30 @@ nada perceptível. Para desfazer: `python painel.py --desinstalar`. Para abrir s
 
 > O `--instalar` usa a pasta Inicializar do Windows. Em macOS/Linux, rode `python painel.py` quando for usar.
 
-### 3. Colete o curso
+### 3. Mande o curso para o painel
 
-1. Abra o curso na Hotmart.
-2. No popup da extensão:
-   - **🔍 1. Escanear Grade** — cataloga módulos e aulas. Desmarque os módulos que não quiser.
-   - **🤖 2. Coletar Vídeos (Auto)** — o robô passa pelas aulas coletando vídeos, descrições e materiais. Deixe a aba aberta até terminar.
-   - **3. Enviar para o painel** — manda o curso direto para o painel.
-   - **Abrir painel** — abre o painel numa aba.
+1. Abra qualquer aula do curso na Hotmart.
+2. No popup da extensão, clique em **Enviar curso para o painel**. O painel monta a grade inteira em segundos.
+3. Clique em **Abrir painel**.
+
+> **Coleta pela página (modo antigo):** se a API da Hotmart mudar, o popup ainda tem, recolhido, o robô que passa
+> aula por aula (**1. Escanear grade**, **2. Coletar vídeos**, **3. Enviar para o painel**). É mais lento.
 
 ### 4. Baixe pelo painel
 
 - **Rodar / Continuar:** começa ou continua de onde parou.
 - **Pausar:** para na hora; o vídeo em andamento continua do mesmo ponto quando você rodar de novo.
-- **Interruptor Turbo:** liga ou desliga o modo Turbo. A escolha manual vale até a próxima virada do horário automático.
-- **Ligar Turbo sozinho das __h às __h:** horário automático do Turbo.
+- **Interruptor Turbo:** liga ou desliga o modo Turbo. Com o horário automático ligado, a escolha manual vale até a próxima virada; sem ele, até você mudar.
+- **Ligar Turbo sozinho das __h às __h:** horário automático do Turbo ("das 0h às 0h" = o dia todo).
 - **Tentar falhas de novo:** aparece quando alguma aula falhou; o motivo fica ao lado da aula.
-- **Login válido até …:** o login coletado pela extensão vence depois de alguns dias. Quando vencer, o painel para e avisa; colete o curso de novo e clique em **Enviar para o painel**. O que já baixou continua lá.
+- **Ajustes:** aulas ao mesmo tempo no Turbo, limite de banda do Leve e a **pasta de download** (botão **Escolher pasta**; marque **Levar junto o que já baixou** para não baixar de novo).
+- **Login válido até …:** o login vence depois de alguns dias. Quando vencer, o painel para e mostra um aviso do Windows. Abra qualquer aula da Hotmart com a extensão ligada: o login novo chega sozinho e o download continua.
 
 ---
 
 ## 💻 Modo terminal (alternativo)
 
-No popup, use **Salvar curso.json** e rode:
+No popup, em **Coleta pela página**, use **Salvar curso.json** e rode:
 
 ```bash
 python hotmark.py "caminho/para/curso.json"
@@ -132,7 +139,7 @@ python -m pytest tests -q
 
 ## ❓ Problemas comuns
 
-**O painel avisa que o login venceu.** O login coletado pela extensão vale alguns dias. Colete o curso de novo e clique em **Enviar para o painel**; o que já baixou continua salvo.
+**O painel avisa que o login venceu.** Abra qualquer aula da Hotmart com a extensão ligada; o login novo vai sozinho para o painel e o download continua. O que já baixou continua salvo.
 
 **Aula falhou com "não consegui pedir o link do vídeo".** A internet caiu no meio do download. Quando voltar, clique em **Tentar falhas de novo**.
 
