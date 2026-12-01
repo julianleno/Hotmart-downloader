@@ -32,3 +32,11 @@ ehthumbs.db
 Thumbs.db
 .vscode/
 .idea/
+
+# Chave de assinatura e pacote da extensão (nunca publicar a .pem)
+*.pem
+*.crx
+
+# Painel
+painel_config.json
+.superpowers/

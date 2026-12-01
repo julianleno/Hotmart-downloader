@@ -5,6 +5,12 @@
 
   let isAutoCollecting = false;
 
+  // Link para fora da Hotmart (Google Docs, Drive...) tira a aba do curso e mata o robô: não clicar, só registrar o href
+  function leavesPage(el) {
+    const a = el.closest("a[href]");
+    return !!a && /^https?:/i.test(a.href) && new URL(a.href).hostname !== window.location.hostname;
+  }
+
   function extractSubdomainFromUrl() {
     const url = window.location.href;
     const clubMatch = url.match(/\/club\/([a-zA-Z0-9_-]+)/i);
@@ -65,12 +71,13 @@
   function extractActivePageLessonTitle() {
     try {
       const selectors = [
-        "main h1", "main h2", "[data-testid*='lesson-title']",
+        "main h1", "[data-testid*='lesson-title']",
         "[class*='lesson-title']", "[class*='LessonTitle']",
         "[class*='header-title']", "header h1", "h1"
       ];
       for (const sel of selectors) {
-        const el = document.querySelector(sel);
+        // Ignora títulos da lista lateral (ex.: banner "Seu próximo aprendizado está aqui!")
+        const el = Array.from(document.querySelectorAll(sel)).find(e => !e.closest("aside, nav"));
         if (el && el.innerText.trim()) {
           const t = sanitizeTitle(el.innerText);
           if (t && t.length > 2 && !t.toLowerCase().startsWith("módulo") && !t.toLowerCase().startsWith("curso")) {
@@ -207,7 +214,7 @@
       const allButtons = Array.from(document.querySelectorAll("button, [role='tab'], a, div[role='tab']"));
       const matTab = allButtons.find((el) => {
         const txt = (el.innerText || "").toLowerCase().trim();
-        return txt.startsWith("materiais") || txt.startsWith("material") || txt.startsWith("anexos") || txt.startsWith("downloads");
+        return (txt.startsWith("materiais") || txt.startsWith("material") || txt.startsWith("anexos") || txt.startsWith("downloads")) && !leavesPage(el);
       });
       if (matTab && matTab.getAttribute("aria-selected") !== "true") {
         try { matTab.click(); } catch (e) {}
@@ -215,7 +222,7 @@
 
       // 2. Busca links diretos de download ou anexos reais
       const links = document.querySelectorAll(
-        "a[href*='attachment'], a[href*='download'], a[download], [data-testid*='attachment'] a, a[href$='.pdf'], a[href$='.zip'], a[href$='.rar'], a[href$='.docx'], a[href$='.xlsx'], [class*='attachment'] a, [class*='material'] a, a[href*='drive.google.com']"
+        "a[href*='attachment'], a[href*='download'], a[download], [data-testid*='attachment'] a, a[href$='.pdf'], a[href$='.zip'], a[href$='.rar'], a[href$='.docx'], a[href$='.xlsx'], [class*='attachment'] a, [class*='material'] a, a[href*='drive.google.com'], a[href*='docs.google.com']"
       );
 
       links.forEach((a) => {
@@ -262,10 +269,10 @@
   function cleanModuleName(str, fallbackIndex = 1) {
     if (!str) return `Módulo ${String(fallbackIndex).padStart(2, '0')}`;
     let cleaned = str.replace(/[\r\n\t\u00A0]+/g, " ");
-    cleaned = cleaned.replace(/\(?\s*\b\d+\s*\/\s*\d+\s*\)?/g, "");
+    cleaned = cleaned.replace(/\(?\s*\b\d{1,3}\s*\/\s*\d{1,3}\b\s*\)?/g, ""); // progresso "3/10", não anos "2026/2027"
     cleaned = cleaned.replace(/\(?\s*\b\d+%\s*\)?/g, "");
     cleaned = cleaned.replace(/\(?\s*\b\d+\s*(?:aulas?|v[ií]deos?|conte[uú]dos?|conclu[ií]das?)\s*\)?/gi, "");
-    cleaned = cleaned.replace(/\b(?:conclu[ií]do|em\s*andamento|n[aã]o\s*iniciado)\b/gi, "");
+    cleaned = cleaned.replace(/(?:conclu[ií]do|complet[oa]|em\s*andamento|n[aã]o\s*iniciado)\s*$/gi, "");
     cleaned = cleaned.replace(/\(\s*\)/g, "");
     cleaned = cleaned.replace(/[<>:"/\\|?*\x00-\x1F]/g, "");
     cleaned = cleaned.replace(/\s+/g, " ").trim();
@@ -275,6 +282,16 @@
 
   function findModuleNameForLink(link, fallbackIndex = 1) {
     try {
+      // Layout atual da Hotmart: <button aria-expanded>"3 O alicerce... 17%"</button><section>...aulas...</section>
+      for (let c = link.parentElement, d = 0; d < 10 && c; d++, c = c.parentElement) {
+        const sib = c.previousElementSibling;
+        const header = sib && (sib.matches("button[aria-expanded]") ? sib : sib.querySelector(":scope > button[aria-expanded]"));
+        if (header && !header.contains(link)) {
+          const raw = (header.innerText || "").trim().replace(/^\d+\s+/, ""); // tira o número de ordem que a Hotmart põe na frente
+          if (raw) return cleanModuleName(raw, fallbackIndex);
+        }
+      }
+
       let current = link.parentElement;
       for (let depth = 0; depth < 10 && current; depth++) {
         const headerEl = current.querySelector(
@@ -334,8 +351,12 @@
             const hash = p.hash || p.id || p.pageHash || "";
             let pageUrl = p.url || "";
             if (!pageUrl && hash) {
+              // Usa a URL atual como molde: ela já tem idioma e ID do produto (/pt-br/club/x/products/123/content/HASH)
+              const here = window.location.origin + window.location.pathname;
               const sub = extractSubdomainFromUrl();
-              pageUrl = `${window.location.origin}/club/${sub}/products/content/${hash}`;
+              pageUrl = /\/content\/[^/]+/.test(here)
+                ? here.replace(/\/content\/[^/]+.*$/, `/content/${hash}`)
+                : `${window.location.origin}/club/${sub}/products/content/${hash}`;
             }
             return {
               order: p.pageOrder || p.order || pIdx + 1,
@@ -359,6 +380,10 @@
   }
 
   // 1. Escuta dados interceptados pelo inject.js
+  window.addEventListener("beforeunload", () => {
+    if (isAutoCollecting) console.warn("[Robo] a página está saindo no meio da coleta:", window.location.href, document.activeElement?.href || "");
+  });
+
   window.addEventListener("message", (event) => {
     if (!event.data) return;
 
@@ -480,9 +505,16 @@
   });
 
   // 2. Escaneia a barra lateral e o DOM com auto-expansão segura
-  function scanAndExpandAllModules() {
+  // A Hotmart tem dois <aside>: o menu do clube (sem aulas) e a lista de aulas. Pega o que tem links de aula.
+  function lessonPanel() {
+    const a = document.querySelector("aside a[href*='/content/'], nav a[href*='/content/'], [class*='sidebar'] a[href*='/content/']");
+    return (a && a.closest("aside, nav, [class*='sidebar']")) ||
+      document.querySelector("aside, nav, [class*='sidebar'], [class*='navigation'], [class*='curriculum'], [role='navigation']");
+  }
+
+  function expandModules() {
     try {
-      const sidebar = document.querySelector("aside, nav, [class*='sidebar'], [class*='navigation'], [class*='curriculum'], [role='navigation']") || document.body;
+      const sidebar = lessonPanel() || document.body;
       const candidates = sidebar.querySelectorAll(
         "button[aria-expanded='false'], [data-testid*='module'] [aria-expanded='false'], [class*='module'] button, [class*='accordion'] button"
       );
@@ -495,8 +527,8 @@
 
           if (
             text.includes("ajuda") || text.includes("help") || text.includes("chat") || 
-            text.includes("suporte") || text.includes("ia") || text.includes("ai") ||
-            id.includes("chat") || id.includes("help") || id.includes("ai") || id.includes("launcher") ||
+            text.includes("suporte") ||
+            id.includes("chat") || id.includes("help") || id.includes("launcher") ||
             className.includes("chat") || className.includes("help") || className.includes("launcher") ||
             btn.closest("#launcher, [id*='help'], [id*='chat'], [class*='help'], [class*='chat'], [class*='support'], [class*='assistant']")
           ) {
@@ -509,9 +541,14 @@
         } catch (e) {}
       });
     } catch (e) {}
+  }
+
+  async function scanAndExpandAllModules() {
+    expandModules();
+    await new Promise(r => setTimeout(r, 2000)); // módulos abertos levam ~2s para renderizar as aulas
 
     // Busca apenas links DENTRO da barra lateral ou área de navegação de aulas
-    const sidebarEl = document.querySelector("aside, nav, [class*='sidebar'], [class*='navigation'], [class*='curriculum'], [role='navigation']");
+    const sidebarEl = lessonPanel();
     const rawLinks = sidebarEl ? Array.from(sidebarEl.querySelectorAll("a[href*='/content/']")) : Array.from(document.querySelectorAll("a[href*='/content/']"));
 
     const ignoredTitles = [
@@ -629,7 +666,7 @@
     window.postMessage({ type: "SET_AUTO_COLLECTING_MODE", value: true }, "*");
 
     try {
-      scanAndExpandAllModules();
+      await scanAndExpandAllModules();
       await new Promise(r => setTimeout(r, 600));
 
       const { courseStructure } = await chrome.storage.local.get("courseStructure");
@@ -659,7 +696,7 @@
         const allTabs = Array.from(document.querySelectorAll("button, [role='tab'], a"));
         const matTab = allTabs.find(el => {
           const txt = (el.innerText || "").toLowerCase().trim();
-          return (txt.startsWith("materiais") || txt.startsWith("material") || txt.startsWith("anexos")) && !el.closest("aside, nav, header");
+          return (txt.startsWith("materiais") || txt.startsWith("material") || txt.startsWith("anexos")) && !el.closest("aside, nav, header") && !leavesPage(el);
         });
         if (matTab && matTab.getAttribute("aria-selected") !== "true") {
           try { matTab.click(); } catch (e) {}
@@ -669,7 +706,7 @@
         // Dispara cliques nos botões de Download (o hook intercepta o link e impede salvar em Downloads)
         const dlButtons = Array.from(document.querySelectorAll("button, a, [role='button']")).filter(el => {
           const txt = (el.innerText || "").toLowerCase().trim();
-          return (txt === "download" || txt === "baixar" || (txt.includes("download") && !txt.includes("curso"))) && !el.closest("aside, nav, header");
+          return (txt === "download" || txt === "baixar" || (txt.includes("download") && !txt.includes("curso"))) && !el.closest("aside, nav, header") && !leavesPage(el);
         });
         dlButtons.forEach(btn => {
           try { btn.click(); } catch (e) {}
@@ -701,7 +738,7 @@
           for (const mod of stored.courseStructure.modules) {
             for (const l of mod.lessons || []) {
               if (l.hash === currentActiveHash || l.url?.includes(currentActiveHash)) {
-                if (activeTitle && activeTitle.length > 2) l.title = activeTitle;
+                if (activeTitle && activeTitle.length > 2 && !l.title) l.title = activeTitle;
                 if (activeDesc) l.description = activeDesc;
                 if (activeAtts && activeAtts.length > 0) l.attachments = activeAtts;
                 if (!l.m3u8Url) {
@@ -722,7 +759,7 @@
         const lesson = allLessons[i];
         const isCurrentActivePage = currentActiveHash && (lesson.hash === currentActiveHash || lesson.url?.includes(currentActiveHash));
 
-        const hasContent = (lesson.m3u8Url || (lesson.attachments && lesson.attachments.length > 0 && lesson.attachments.some(a => a.url))) && lesson.description;
+        const hasContent = (lesson.m3u8Url || lesson.noVideo) && lesson.description;
         if (hasContent && !isCurrentActivePage) {
           collected++;
           if (onProgress) onProgress({ current: i + 1, total, title: lesson.title, status: "already_collected" });
@@ -734,25 +771,36 @@
         await chrome.runtime.sendMessage({ type: "SET_ACTIVE_LESSON", hash: lesson.hash });
 
         // Se NÃO for a aula atual, clica no menu lateral para navegar
+        console.log(`[Robo] ${i + 1}/${total} "${lesson.title}" hash=${lesson.hash}`);
         if (!isCurrentActivePage) {
-          const linkEl = document.querySelector(
+          const findLink = () => document.querySelector(
             `aside a[href*='${lesson.hash}'], nav a[href*='${lesson.hash}'], [class*='sidebar'] a[href*='${lesson.hash}'], a[href*='/content/${lesson.hash}']`
           );
+          let linkEl = findLink();
+          if (!linkEl) {
+            // Módulo fechado: a aula não está no DOM. Abre os módulos em vez de recarregar a página (recarregar mata o robô)
+            expandModules();
+            await new Promise(r => setTimeout(r, 2000));
+            linkEl = findLink();
+          }
           if (linkEl) {
+            console.log("[Robo] clicando no menu:", linkEl.href);
             linkEl.click();
           } else if (lesson.url && window.location.href !== lesson.url) {
+            console.log("[Robo] link não achado no menu, recarregando página em:", lesson.url);
             window.location.href = lesson.url;
           }
         }
 
-        for (let wait = 0; wait < 6; wait++) {
+        for (let wait = 0; wait < 10; wait++) {
           await new Promise(r => setTimeout(r, 600));
+          const hasPlayer = !!document.querySelector("main video, main iframe[src*='play.hotmart']");
 
           // Clica na aba Materiais se existir para renderizar na tela
           const allTabs = Array.from(document.querySelectorAll("button, [role='tab'], a"));
           const matTab = allTabs.find(el => {
             const txt = (el.innerText || "").toLowerCase().trim();
-            return (txt.startsWith("materiais") || txt.startsWith("material") || txt.startsWith("anexos")) && !el.closest("aside, nav, header");
+            return (txt.startsWith("materiais") || txt.startsWith("material") || txt.startsWith("anexos")) && !el.closest("aside, nav, header") && !leavesPage(el);
           });
           if (matTab && matTab.getAttribute("aria-selected") !== "true") {
             try { matTab.click(); } catch (e) {}
@@ -762,14 +810,15 @@
           // Dispara clique no botão Download para gerar a URL assinada da CDN
           const dlButtons = Array.from(document.querySelectorAll("button, a, [role='button']")).filter(el => {
             const txt = (el.innerText || "").toLowerCase().trim();
-            return (txt === "download" || txt === "baixar" || (txt.includes("download") && !txt.includes("curso"))) && !el.closest("aside, nav, header");
+            return (txt === "download" || txt === "baixar" || (txt.includes("download") && !txt.includes("curso"))) && !el.closest("aside, nav, header") && !leavesPage(el);
           });
           dlButtons.forEach(btn => {
+            console.log("[Robo] clicando em download:", btn.tagName, (btn.innerText || "").trim().slice(0, 40), btn.closest("a")?.href || "");
             try { btn.click(); } catch (e) {}
           });
 
           const realTitle = extractActivePageLessonTitle();
-          if (realTitle && realTitle.length > 2 && (!lesson.title || lesson.title.startsWith("Aula ") || realTitle.length > lesson.title.length)) {
+          if (realTitle && realTitle.length > 2 && (!lesson.title || /^Aula \d+$/.test(lesson.title))) {
             lesson.title = realTitle;
           }
 
@@ -797,9 +846,12 @@
                   l.description = lesson.description || l.description || "";
                   l.attachments = lesson.attachments || l.attachments || [];
 
-                  // Considera capturado se achou vídeo OU achou anexos de materiais
-                  if (l.m3u8Url || (l.attachments && l.attachments.length > 0)) {
+                  // Aula com player só conta quando o vídeo chegou; anexo sozinho só vale para aula sem player
+                  if (l.m3u8Url) {
                     found = true;
+                  } else if (!hasPlayer && l.attachments && l.attachments.length > 0) {
+                    found = true;
+                    lesson.noVideo = true;
                   }
                   break;
                 }
@@ -820,6 +872,7 @@
       window.postMessage({ type: "SET_AUTO_COLLECTING_MODE", value: false }, "*");
       return { success: true, total, collected };
     } catch (e) {
+      console.error("[Robo] parou com erro:", e);
       isAutoCollecting = false;
       window.postMessage({ type: "SET_AUTO_COLLECTING_MODE", value: false }, "*");
       return { success: false, error: String(e) };
@@ -829,13 +882,12 @@
   // Responde a mensagens do popup
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.type === "SCAN_CURRICULUM_NOW") {
-      const result = scanAndExpandAllModules();
-      sendResponse({
+      scanAndExpandAllModules().then((result) => sendResponse({
         success: true,
         modulesCount: result.modules.length,
         lessonsCount: result.modules.reduce((acc, m) => acc + m.lessons.length, 0),
         structure: result
-      });
+      }));
       return true;
     }
 

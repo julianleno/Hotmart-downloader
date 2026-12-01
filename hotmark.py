@@ -192,6 +192,9 @@ def download_video_ffmpeg(m3u8_url, output_path, base_folder="."):
     # Obtém duração total para cálculo de porcentagem precisa
     total_duration = get_m3u8_total_duration(m3u8_url)
 
+    # Grava em .parcial.mp4 e só renomeia no fim: download interrompido não pode passar por "já baixado"
+    partial_path = output_path[:-4] + ".parcial.mp4" if output_path.endswith(".mp4") else output_path + ".parcial.mp4"
+
     headers_str = "Referer: https://play.hotmart.com/\r\nOrigin: https://play.hotmart.com\r\nUser-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36\r\n"
 
     cmd = [
@@ -205,7 +208,7 @@ def download_video_ffmpeg(m3u8_url, output_path, base_folder="."):
         "-c", "copy",
         "-bsf:a", "aac_adtstoasc",
         "-progress", "pipe:1",
-        output_path
+        partial_path
     ]
 
     try:
@@ -261,7 +264,8 @@ def download_video_ffmpeg(m3u8_url, output_path, base_folder="."):
         sys.stdout.write("\r" + " " * 85 + "\r")  # Limpa linha de progresso
         sys.stdout.flush()
 
-        if process.returncode == 0 and os.path.exists(output_path) and os.path.getsize(output_path) > 0:
+        if process.returncode == 0 and os.path.exists(partial_path) and os.path.getsize(partial_path) > 0:
+            os.replace(partial_path, output_path)
             final_mb = os.path.getsize(output_path) / (1024 * 1024)
             dur_str = f" ({format_seconds(total_duration)})" if total_duration else ""
             print(f"      [SUCESSO] ✓ Vídeo salvo: {os.path.basename(output_path)} ({final_mb:.1f} MB{dur_str}) [100%]")
@@ -279,6 +283,53 @@ def download_video_ffmpeg(m3u8_url, output_path, base_folder="."):
         print(f"      [ERRO] Exceção no download do vídeo: {e}")
         loga(base_folder, "ERROR", f"Exceção FFMPEG: {e}")
         return False, 0.0, str(e)
+
+
+GATEWAY_HOTMART = 'https://api-club-course-consumption-gateway-ga.cb.hotmart.com'
+
+
+def links_video_novos(session, product_id, lesson_hash):
+    """
+    Pede à Hotmart links .m3u8 recém-assinados para a aula.
+    Os links capturados pela extensão vencem ~8 min depois (hdnts st/exp); uma vez iniciado,
+    o FFMPEG segue com o token de 24h que vem dentro do próprio playlist.
+    """
+    try:
+        r = None
+        for _ in range(3):
+            try:
+                # Conexão nova a cada pedido: a do Session cai depois de minutos parada no download
+                r = requests.get(f'{GATEWAY_HOTMART}/v2/web/lessons/{lesson_hash}', headers={**session.headers, 'x-product-id': product_id}, timeout=20)
+                if r.status_code == 200:
+                    break
+            except requests.RequestException as e:
+                print(f"      [AVISO] Falha ao pedir link novo ({type(e).__name__}), tentando de novo...")
+            time.sleep(3)
+        if r is None or r.status_code != 200:
+            print(f"      [AVISO] Hotmart não devolveu link novo (HTTP {r.status_code if r is not None else 'sem resposta'})")
+            return []
+        urls = []
+        for media in r.json().get('medias') or []:
+            if media.get('type') != 'VIDEO' or not media.get('url'):
+                continue
+            page = requests.get(media['url'], headers={'User-Agent': session.headers.get('user-agent', ''), 'Referer': 'https://hotmart.com/'}, timeout=20).text
+            m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page, re.S)
+            assets = json.loads(m.group(1))['props']['pageProps']['applicationData'].get('mediaAssets') or [] if m else []
+            if assets:
+                urls.append(max(assets, key=lambda a: a.get('height') or 0)['url'])
+        return urls
+    except Exception as e:
+        print(f"      [AVISO] Erro ao montar link novo: {type(e).__name__}")
+        return []
+
+
+def link_exportacao_google(url):
+    """docs.google.com/<tipo>/d/<id>/edit -> (link de exportação, extensão). Só funciona se o arquivo estiver público."""
+    m = re.search(r'docs\.google\.com/(document|spreadsheets|presentation)/d/([\w-]+)', url or '')
+    if not m:
+        return None, None
+    fmt = {'document': 'pdf', 'spreadsheets': 'xlsx', 'presentation': 'pdf'}[m.group(1)]
+    return f'https://docs.google.com/{m.group(1)}/d/{m.group(2)}/export?format={fmt}', fmt
 
 
 def extrair_google_drive_urls(html_content):
@@ -370,6 +421,12 @@ def baixar_arquivo_direto(url, output_path, base_folder=".", session=None):
 
         final_url = url
 
+        # 0. Google Docs/Planilhas/Apresentações: troca a página do editor pelo link de exportação
+        export_url, export_ext = link_exportacao_google(url)
+        if export_url:
+            final_url = export_url
+            output_path = os.path.splitext(output_path)[0] + '.' + export_ext
+
         # 1. Se a URL for da API de download de anexo, resolve a URL real (S3/CDN) do JSON
         if '/attachment/' in url and '/download' in url:
             try:
@@ -444,8 +501,8 @@ def baixar_materiais_da_aula(lesson_folder_path, lesson, session, base_folder=".
             else:
                 baixou_algo = True
 
-    # 2. Links diretos de arquivos (ex: http://focoemsec.com/arquivo/30dias.pdf)
-    direct_links = extrair_links_arquivos_diretos(desc)
+    # 2. Links diretos de arquivos (ex: http://focoemsec.com/arquivo/30dias.pdf) e Google Docs/Planilhas na descrição
+    direct_links = extrair_links_arquivos_diretos(desc) + list(set(re.findall(r'https?://docs\.google\.com/(?:document|spreadsheets|presentation)/d/[\w-]+', desc or '')))
     if direct_links:
         os.makedirs(mat_folder, exist_ok=True)
         for durl in direct_links:
@@ -603,10 +660,27 @@ def executar_download_do_curso(data):
             if l_hash:
                 processar_aula_por_hash(session, l_hash, lesson_folder_path, base_folder, session.headers)
 
-            # 4. Download do vídeo com barra de porcentagem em tempo real
+            # 4. Troca o link capturado (vence em ~8 min) por um recém-assinado
+            # ponytail: aula com 2+ vídeos baixa só o primeiro; tratar quando aparecer um curso assim
+            product_match = re.search(r'/products/(\d+)/', lesson.get('url', ''))
+
+            def renovar_link(atual):
+                if l_hash and product_match:
+                    novos = links_video_novos(session, product_match.group(1), l_hash)
+                    if novos:
+                        return novos[0]
+                return atual
+
+            l_m3u8 = renovar_link(l_m3u8)
+
+            # 5. Download do vídeo com barra de porcentagem em tempo real
             if l_m3u8:
                 video_out = os.path.join(lesson_folder_path, f"{l_title}.mp4")
                 ok, size_mb, msg = download_video_ffmpeg(l_m3u8, video_out, base_folder)
+                if not ok:
+                    print("      [RETRY] Pedindo link novo e tentando mais uma vez...")
+                    l_m3u8 = renovar_link(l_m3u8)
+                    ok, size_mb, msg = download_video_ffmpeg(l_m3u8, video_out, base_folder)
                 if ok:
                     sucessos.append({
                         "module": mod_name,
