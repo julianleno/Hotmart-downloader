@@ -120,6 +120,7 @@ Cursos/
     ├── 01_Primeiro Modulo/
     │   ├── 01_Boas Vindas/
     │   │   ├── Boas Vindas.mp4
+    │   │   ├── Boas Vindas (2).mp4    ← 2º vídeo, quando a aula tem mais de um
     │   │   ├── descricao.txt
     │   │   └── Materiais/
     │   │       └── apostila.pdf
@@ -152,7 +153,6 @@ python -m pytest tests -q
 ### Limitações conhecidas
 
 - Pastas do Google Drive na descrição não são baixadas; arquivos privados do Google Docs são pulados.
-- Aula com mais de um vídeo: só o primeiro é baixado.
 
 ---
 

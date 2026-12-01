@@ -330,3 +330,27 @@ def test_motor_usa_pasta_salva(tmp_path, monkeypatch):
     cfg.write_text(json.dumps({'pasta': str(tmp_path / 'Salva')}), encoding='utf-8')
     m = Motor(raiz=str(tmp_path / 'Padrao'), config_path=str(cfg), relogio_segundos=None)
     assert m.raiz == str(tmp_path / 'Salva') and m.estado()['pasta'] == m.raiz
+
+
+def test_aula_com_varios_videos_baixa_todos(tmp_path, monkeypatch):
+    feitos = []
+
+    def baixar(url, saida, modo, p):
+        feitos.append((url, os.path.basename(saida)))
+        if url.endswith('v2') and len(feitos) == 1:
+            return False, 'caiu'  # 1ª tentativa do extra falha; a 2ª pula o que já existe
+        grava(saida)
+        return True, 'OK'
+
+    m = novo_motor(tmp_path, monkeypatch, baixar)
+    monkeypatch.setattr(painel_motor, 'links_video_novos', lambda s, p, h: ['u/v1', 'u/v2', 'u/v3'])
+    c = curso()
+    c['modules'][0]['lessons'] = c['modules'][0]['lessons'][:1]
+    m.carregar_curso(c)
+    m.rodar()
+    assert esperar(lambda: not m.estado()['rodando'])
+    # extras antes do principal: A0.mp4 só existe quando a aula inteira terminou
+    assert feitos == [('u/v2', 'A0 (2).mp4'),
+                      ('u/v2', 'A0 (2).mp4'), ('u/v3', 'A0 (3).mp4'), ('u/v1', 'A0.mp4')]
+    assert sorted(os.listdir(m.aulas[0]['pasta'])) == ['A0 (2).mp4', 'A0 (3).mp4', 'A0.mp4']
+    assert m.estado()['aulas'][0]['status'] == 'baixada'

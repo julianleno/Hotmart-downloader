@@ -84,7 +84,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="curriculum-mod ${isIgnored ? 'is-ignored' : ''}">
           <label class="curriculum-mod-left" title="Desmarque para ignorar este módulo">
             <input type="checkbox" class="mod-checkbox" data-mod-idx="${mIdx}" ${!isIgnored ? 'checked' : ''} />
-            <span>📁 ${mod.name} (${lessons.length})</span>
+            <span>${mod.name} (${lessons.length})</span>
           </label>
           ${isIgnored ? '<span class="badge-ignored">IGNORADO</span>' : ''}
         </div>`;
@@ -100,17 +100,15 @@ document.addEventListener("DOMContentLoaded", async () => {
           badgeHtml += `<span class="badge-ok" title="Vídeo capturado">✓ Vídeo</span>`;
         }
         if (matCount > 0) {
-          badgeHtml += ` <span class="badge-ok" style="background: #8b5cf6;" title="${matCount} material(is) capturado(s)">📎 ${matCount} mat</span>`;
+          badgeHtml += ` <span class="badge-ok" title="${matCount} material(is) capturado(s)">${matCount} mat.</span>`;
         }
         if (!hasVideo && matCount === 0) {
           badgeHtml = `<span class="badge-pending" title="Aguardando coleta">Pendente</span>`;
         }
 
-        const icon = hasVideo ? "🎬" : (matCount > 0 ? "📎" : "📄");
-
         html += `
           <div class="curriculum-item-row ${isIgnored ? 'is-ignored' : ''}">
-            <span class="curriculum-item-title" title="${cleanTitle}">${icon} ${cleanTitle}</span>
+            <span class="curriculum-item-title" title="${cleanTitle}">${cleanTitle}</span>
             <div style="display: flex; gap: 4px; align-items: center;">${badgeHtml}</div>
           </div>`;
       });
@@ -188,9 +186,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       chrome.storage.local.get(["isCapturing", "token", "subdomain", "m3u8Url", "lessonTitle", "courseStructure"], (result) => {
         updateUI(result);
         if (isCapturing) {
-          showToast("🟢 Captura ATIVADA! Dê play na aula.");
+          showToast("Captura ligada. Dê play na aula.");
         } else {
-          showToast("⚪ Captura DESATIVADA.");
+          showToast("Captura desligada.");
         }
       });
     });
@@ -205,7 +203,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
 
-      showToast("🔍 Escaneando e expandindo todos os módulos...");
+      showToast("Escaneando e abrindo todos os módulos…");
       chrome.tabs.sendMessage(tab.id, { type: "SCAN_CURRICULUM_NOW" }, (res) => {
         if (chrome.runtime.lastError) {
           showToast("Recarregue a página da aula e tente novamente.");
@@ -213,7 +211,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (res && res.structure) {
           renderCurriculum(res.structure);
-          showToast(`✓ Encontradas ${res.lessonsCount} aulas em ${res.modulesCount} módulos!`);
+          showToast(`Encontradas ${res.lessonsCount} aulas em ${res.modulesCount} módulos!`);
         }
       });
     } catch (e) {
@@ -245,7 +243,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return;
         }
         if (res && res.success) {
-          showToast(`🎉 Coleta finalizada: ${res.collected}/${res.total} vídeos prontos!`);
+          showToast(`Coleta finalizada: ${res.collected} de ${res.total} vídeos prontos.`);
           progressText.textContent = `Concluído: ${res.collected}/${res.total} vídeos`;
           progressPercent.textContent = "100%";
           progressFill.style.width = "100%";
@@ -296,14 +294,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       if (payload.modules.length === 0) {
-        showToast("⚠️ Nenhuma aula catalogada. Clique em '1. Escanear Grade' primeiro!");
+        showToast("Nenhuma aula catalogada. Clique em '1. Escanear grade' primeiro.");
         return;
       }
 
       // Filtra apenas os módulos selecionados (não ignorados)
       const activeModules = (payload.modules || []).filter(m => !m.ignored);
       if (activeModules.length === 0) {
-        showToast("⚠️ Todos os módulos estão desmarcados. Marque ao menos um módulo!");
+        showToast("Todos os módulos estão desmarcados. Marque ao menos um.");
         return;
       }
       payload.modules = activeModules;
@@ -334,7 +332,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast("💾 Arquivo 'curso.json' salvo com sucesso!");
+      showToast("Arquivo curso.json salvo.");
     });
   });
 
@@ -346,7 +344,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     e.preventDefault();
     montarCurso((jsonStr) => {
       fetch(`${PAINEL}/curso`, { method: "POST", headers: { "Content-Type": "application/json" }, body: jsonStr })
-        .then((r) => showToast(r.ok ? "📤 Curso enviado ao painel!" : `⚠️ O painel recusou o curso (HTTP ${r.status})`))
+        .then((r) => showToast(r.ok ? "Curso enviado ao painel." : `O painel recusou o curso (HTTP ${r.status})`))
         .catch(() => showToast(PAINEL_DESLIGADO));
     });
   });
@@ -448,7 +446,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           });
           chrome.storage.local.set({ courseStructure: res.courseStructure }, () => {
             renderCurriculum(res.courseStructure);
-            showToast("✓ Todos os módulos foram marcados!");
+            showToast("Todos os módulos marcados.");
           });
         } else {
           showToast("Nenhum módulo escaneado ainda. Clique em '1. Escanear Grade'.");
@@ -467,7 +465,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           });
           chrome.storage.local.set({ courseStructure: res.courseStructure }, () => {
             renderCurriculum(res.courseStructure);
-            showToast("✗ Todos os módulos foram desmarcados!");
+            showToast("Todos os módulos desmarcados.");
           });
         } else {
           showToast("Nenhum módulo escaneado ainda. Clique em '1. Escanear Grade'.");

@@ -128,9 +128,12 @@ def validade_token(token):
         return None
 
 
-def aula_baixada(pasta, titulo):
-    arq = os.path.join(pasta, f'{titulo}.mp4')
+def _video_pronto(arq):
     return os.path.isfile(arq) and os.path.getsize(arq) > 10240
+
+
+def aula_baixada(pasta, titulo):
+    return _video_pronto(os.path.join(pasta, f'{titulo}.mp4'))
 
 
 _PARADO = threading.Event()
@@ -485,13 +488,21 @@ class Motor:
             if novos is None and not lesson.get('m3u8Url'):
                 motivo = 'não consegui pedir o link do vídeo (internet ou login)'
                 continue
-            url = novos[0] if novos else lesson.get('m3u8Url')
-            if not url:
+            urls = novos or [lesson.get('m3u8Url')]
+            if not urls[0]:
                 return self._marcar(aula, 'baixada', 'aula sem vídeo')
-            ok, motivo = self.baixar_video(url, saida, self.modo_em_uso,
-                                           lambda pct, vel=None: aula.update(pct=pct, vel=vel or 0))
-            if rodada.parar.is_set():
-                return
+            # Vídeos extras antes do principal: "Título.mp4" só existe quando a aula inteira terminou
+            extras = [os.path.join(pasta, f'{aula["titulo"]} ({i}).mp4') for i in range(2, len(urls) + 1)]
+            ok = True
+            for url, arq in zip(urls[1:] + urls[:1], extras + [saida]):
+                if _video_pronto(arq):
+                    continue
+                ok, motivo = self.baixar_video(url, arq, self.modo_em_uso,
+                                               lambda pct, vel=None: aula.update(pct=pct, vel=vel or 0))
+                if rodada.parar.is_set():
+                    return
+                if not ok:
+                    break
             if ok:
                 rodada.feitas += 1
                 return self._marcar(aula, 'baixada')
