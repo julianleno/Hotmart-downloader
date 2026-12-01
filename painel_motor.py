@@ -69,6 +69,15 @@ def aula_baixada(pasta, titulo):
     return os.path.isfile(arq) and os.path.getsize(arq) > 10240
 
 
+_PARADO = threading.Event()
+_PARADO.set()
+
+
+class _Rodada:
+    def __init__(self, fila, ativos):
+        self.parar, self.fila, self.ativos = threading.Event(), fila, ativos
+
+
 def _tem_video(lesson):
     return bool(lesson.get('m3u8Url')) or (bool(lesson.get('hash')) and not lesson.get('noVideo'))
 
@@ -87,10 +96,9 @@ class Motor:
         self.rodando, self.modo_em_uso, self.token_vencido = False, None, False
         self.session = None
         self._lock = threading.Lock()
-        self._parar = threading.Event()
-        self._fila = collections.deque()
+        self._local = threading.local()
+        self._rodada = None
         self._trabalhadores = []
-        self._ativos = 0
         self._processos = set()
         if relogio_segundos:
             threading.Thread(target=self._relogio, args=(relogio_segundos,), daemon=True).start()
@@ -111,6 +119,7 @@ class Motor:
 
     # ---------- curso ----------
     def carregar_curso(self, data):
+        estava_rodando = self.rodando
         self.pausar()
         base = os.path.join(self.raiz, sanitize_filename(data.get('courseName', 'Curso_Hotmart')))
         os.makedirs(base, exist_ok=True)
@@ -120,6 +129,8 @@ class Motor:
         self.config['ultimo_curso'] = caminho
         self._salvar_config()
         self._montar(data, base)
+        if estava_rodando:
+            self.rodar()
 
     def carregar_ultimo(self):
         caminho = self.config.get('ultimo_curso')
@@ -152,7 +163,9 @@ class Motor:
 
     def definir_turbo(self, ligado):
         a = self.config['auto']
-        self.override = ('turbo' if ligado else 'leve', fim_do_periodo(datetime.now(), a['inicio'], a['fim']))
+        # Com o automático ligado, a escolha vale até a próxima virada; sem ele, até mudar de novo
+        expira = fim_do_periodo(datetime.now(), a['inicio'], a['fim']) if a['ativo'] else datetime.max
+        self.override = ('turbo' if ligado else 'leve', expira)
         self._aplicar_modo()
 
     def definir_auto(self, ativo, inicio, fim):
@@ -183,6 +196,11 @@ class Motor:
         return validade is not None and validade <= datetime.now()
 
     # ---------- rodar / pausar ----------
+    @property
+    def _parar(self):
+        """Sinal de parada da rodada atual (sem rodada: já parado)."""
+        return self._rodada.parar if self._rodada else _PARADO
+
     def rodar(self):
         with self._lock:
             if not self.data or self.rodando:
@@ -190,24 +208,28 @@ class Motor:
             if self._token_venceu():
                 self.token_vencido = True
                 return
-            self._parar.clear()
-            self._fila = collections.deque(i for i, a in enumerate(self.aulas) if a['status'] == 'falta')
-            if not self._fila:
+            fila = collections.deque(i for i, a in enumerate(self.aulas) if a['status'] == 'falta')
+            if not fila:
                 return
             self.rodando, self.modo_em_uso = True, self.modo()
             self.session = sessao_hotmart(self.data)
             n = MODOS[self.modo_em_uso]['aulas']
-            self._trabalhadores = [threading.Thread(target=self._trabalhar, daemon=True) for _ in range(n)]
-            self._ativos = n
+            # Cada rodada tem sinal, fila e contador próprios: trabalhador antigo não mexe na rodada nova
+            rodada = self._rodada = _Rodada(fila, n)
+            self._trabalhadores = [threading.Thread(target=self._trabalhar, args=(rodada,), daemon=True) for _ in range(n)]
         for t in self._trabalhadores:
             t.start()
 
     def pausar(self):
-        self._parar.set()
-        for p in list(self._processos):
-            subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True)  # só os nossos
-        for t in self._trabalhadores:
-            t.join(15)
+        with self._lock:
+            if self._rodada:
+                self._rodada.parar.set()
+            processos, trabalhadores = list(self._processos), list(self._trabalhadores)
+        for p in processos:  # só os processos que o painel abriu
+            subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True,
+                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        for t in trabalhadores:
+            t.join(2)  # quem ainda estiver baixando materiais termina sozinho e não inicia vídeo
         with self._lock:
             self.rodando = False
             for a in self.aulas:
@@ -221,22 +243,30 @@ class Motor:
                     a['status'], a['motivo'] = 'falta', ''
         self.rodar()
 
-    def _trabalhar(self):
+    def _trabalhar(self, rodada):
+        self._local.rodada = rodada
         try:
-            while not self._parar.is_set():
+            while not rodada.parar.is_set():
+                if self._token_venceu():
+                    self.token_vencido = True
+                    rodada.parar.set()
+                    break
                 with self._lock:
-                    if not self._fila:
+                    if not rodada.fila:
                         break
-                    aula = self.aulas[self._fila.popleft()]
+                    aula = self.aulas[rodada.fila.popleft()]
                     aula['status'], aula['pct'] = 'baixando', 0.0
-                self._baixar_aula(aula)
+                self._baixar_aula(aula, rodada)
         finally:
             with self._lock:
-                self._ativos -= 1
-                if self._ativos == 0 and not self._parar.is_set():
+                rodada.ativos -= 1
+                if rodada.ativos == 0 and rodada is self._rodada:
                     self.rodando = False
+                    for a in self.aulas:
+                        if a['status'] == 'baixando':
+                            a['status'] = 'falta'
 
-    def _baixar_aula(self, aula):
+    def _baixar_aula(self, aula, rodada):
         lesson, pasta = aula['lesson'], aula['pasta']
         try:
             os.makedirs(pasta, exist_ok=True)
@@ -245,6 +275,8 @@ class Motor:
             baixar_materiais_da_aula(pasta, lesson, self.session, self.base)
         except Exception as e:
             loga(self.base, 'ERROR', f'Materiais de {aula["titulo"]}: {e}')
+        if rodada.parar.is_set():
+            return  # pausado: a aula volta para "falta"
         if not aula['video']:
             return self._marcar(aula, 'baixada')
         product = re.search(r'/products/(\d+)/', lesson.get('url', ''))
@@ -252,12 +284,17 @@ class Motor:
         motivo = ''
         for _ in range(2):
             novos = links_video_novos(self.session, product.group(1), lesson['hash']) if product and lesson.get('hash') else []
+            if rodada.parar.is_set():
+                return
+            if novos is None and not lesson.get('m3u8Url'):
+                motivo = 'não consegui pedir o link do vídeo (internet ou login)'
+                continue
             url = novos[0] if novos else lesson.get('m3u8Url')
             if not url:
                 return self._marcar(aula, 'baixada', 'aula sem vídeo')
             ok, motivo = self.baixar_video(url, saida, self.modo_em_uso, lambda pct: aula.update(pct=pct))
-            if self._parar.is_set():
-                return  # pausado: pausar() devolve a aula para "falta"
+            if rodada.parar.is_set():
+                return
             if ok:
                 return self._marcar(aula, 'baixada')
         loga(self.base, 'ERROR', f'Vídeo falhou ({aula["titulo"]}): {motivo}')
@@ -273,9 +310,13 @@ class Motor:
         flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
         if MODOS[modo]['prioridade_baixa']:
             flags |= getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0)
-        p = subprocess.Popen(comando_ytdlp(url, saida, modo), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                             text=True, encoding='utf-8', errors='replace', creationflags=flags)
-        self._processos.add(p)
+        rodada = getattr(self._local, 'rodada', None)
+        with self._lock:  # mesmo lock do pausar(): ou vê a parada, ou entra na lista que ele mata
+            if rodada is None or rodada.parar.is_set():
+                return False, 'pausado'
+            p = subprocess.Popen(comando_ytdlp(url, saida, modo), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 text=True, encoding='utf-8', errors='replace', creationflags=flags)
+            self._processos.add(p)
         ultimas = collections.deque(maxlen=8)
         try:
             for linha in p.stdout:

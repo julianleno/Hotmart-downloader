@@ -291,6 +291,7 @@ GATEWAY_HOTMART = 'https://api-club-course-consumption-gateway-ga.cb.hotmart.com
 def links_video_novos(session, product_id, lesson_hash):
     """
     Pede à Hotmart links .m3u8 recém-assinados para a aula.
+    Devolve [] se a aula não tem vídeo e None se o pedido falhou (internet ou login).
     Os links capturados pela extensão vencem ~8 min depois (hdnts st/exp); uma vez iniciado,
     o FFMPEG segue com o token de 24h que vem dentro do próprio playlist.
     """
@@ -307,7 +308,7 @@ def links_video_novos(session, product_id, lesson_hash):
             time.sleep(3)
         if r is None or r.status_code != 200:
             print(f"      [AVISO] Hotmart não devolveu link novo (HTTP {r.status_code if r is not None else 'sem resposta'})")
-            return []
+            return None
         urls = []
         for media in r.json().get('medias') or []:
             if media.get('type') != 'VIDEO' or not media.get('url'):
@@ -320,7 +321,7 @@ def links_video_novos(session, product_id, lesson_hash):
         return urls
     except Exception as e:
         print(f"      [AVISO] Erro ao montar link novo: {type(e).__name__}")
-        return []
+        return None
 
 
 def link_exportacao_google(url):

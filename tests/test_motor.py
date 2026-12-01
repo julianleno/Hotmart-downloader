@@ -131,3 +131,71 @@ def test_carregar_ultimo(tmp_path, monkeypatch):
     m.carregar_curso(curso())
     m2 = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
     assert m2.carregar_ultimo() is True and m2.estado()['curso'] == 'Curso T'
+
+
+def test_pausar_durante_materiais_nao_inicia_video(tmp_path, monkeypatch):
+    chamadas = []
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: chamadas.append(a) or (True, 'OK'))
+    monkeypatch.setattr(painel_motor, 'baixar_materiais_da_aula', lambda *a, **k: time.sleep(0.5))
+    m.carregar_curso(curso())
+    m.rodar()
+    time.sleep(0.1)
+    inicio = time.time()
+    m.pausar()
+    assert time.time() - inicio < 3
+    time.sleep(1)
+    assert chamadas == []
+    assert m.estado()['contagem']['falta'] == 3
+
+
+def test_troca_de_modo_nao_baixa_a_mesma_aula_duas_vezes(tmp_path, monkeypatch):
+    saidas = []
+    m = novo_motor(tmp_path, monkeypatch, None)
+    m.baixar_video = lambda url, saida, modo, p: (saidas.append(saida), grava(saida), (True, 'OK'))[2]
+    monkeypatch.setattr(painel_motor, 'baixar_materiais_da_aula', lambda *a, **k: time.sleep(0.3))
+    m.carregar_curso(curso())
+    m.rodar()
+    time.sleep(0.1)
+    m.pausar()
+    m.rodar()
+    assert esperar(lambda: not m.estado()['rodando'] and m.estado()['contagem']['baixada'] == 3)
+    time.sleep(0.6)
+    assert len(saidas) == len(set(saidas)) == 3
+
+
+def test_turbo_manual_sem_auto_nao_expira(tmp_path, monkeypatch):
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    m.definir_turbo(True)
+    assert m.override[1] == painel_motor.datetime.max
+
+
+def test_falha_ao_pedir_link_nao_vira_sem_video(tmp_path, monkeypatch):
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    monkeypatch.setattr(painel_motor, 'links_video_novos', lambda s, p, h: None)
+    c = curso()
+    c['modules'][0]['lessons'] = [dict(c['modules'][0]['lessons'][0], m3u8Url='')]
+    m.carregar_curso(c)
+    m.rodar()
+    assert esperar(lambda: not m.estado()['rodando'])
+    assert m.estado()['aulas'][0]['status'] == 'falhou'
+
+
+def test_reenviar_curso_continua_se_estava_rodando(tmp_path, monkeypatch):
+    liberar = threading.Event()
+
+    def baixar(url, saida, modo, p):
+        while not liberar.is_set():
+            if m._parar.is_set():
+                return False, 'pausado'
+            time.sleep(0.01)
+        grava(saida)
+        return True, 'OK'
+
+    m = novo_motor(tmp_path, monkeypatch, baixar)
+    m.carregar_curso(curso())
+    m.rodar()
+    assert esperar(lambda: m.estado()['contagem']['baixando'] == 1)
+    m.carregar_curso(curso())
+    assert m.estado()['rodando'] is True
+    liberar.set()
+    assert esperar(lambda: m.estado()['contagem']['baixada'] == 3)
