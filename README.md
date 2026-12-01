@@ -23,7 +23,8 @@ Fork de [markssants/Baixador-de-Curso-Hotmart](https://github.com/markssants/Bai
 ## ⚡ O que ele faz
 
 - **Curso em 1 clique:** com uma aula aberta, a extensão manda o curso e o painel monta a grade inteira pela API da Hotmart em segundos.
-- **Painel no navegador** com mapa de calor de todas as aulas (fria = falta, brasa = baixando, incandescente = baixada) e Rodar, Pausar e Continuar: você para hoje e continua amanhã do ponto onde parou, inclusive no meio de um vídeo.
+- **Vitrine "Seus cursos":** o painel abre mostrando todos os cursos da pasta de download, com o progresso de cada um. Um curso baixa por vez: "Baixar este" pausa o atual, que continua depois de onde parou.
+- **Painel com cara de desktop retrô:** janelas do Mac OS 9, visor LCD, terminal de Linux e 4 papéis de parede anos 2000 (Aqua, Y2K, PS2 e Colina). Rodar, Pausar e Continuar: você para hoje e continua amanhã do ponto onde parou, inclusive no meio de um vídeo.
 - **Download em pedaços paralelos** (estilo IDM) com o [yt-dlp](https://github.com/yt-dlp/yt-dlp). Teste real: 13,8 MB/s com 8 pedaços contra 2,8 MB/s com 1; um vídeo de 1 hora em 11 segundos.
 - **Modo Turbo e modo Leve:**
 

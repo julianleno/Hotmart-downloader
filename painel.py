@@ -26,361 +26,592 @@ PAGINA = r"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baixai</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='c' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23B91C1C'/%3E%3Cstop offset='.45' stop-color='%23F25C05'/%3E%3Cstop offset='1' stop-color='%23FFB020'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='%2316110E'/%3E%3Cpath fill='url(%23c)' d='M33 5c2 9 9 14 13 20 4 5 6 10 6 15 0 11-9 19-20 19S12 51 12 40c0-7 3-12 8-17 0 5 2 8 5 10-1-11 3-20 8-28z'/%3E%3Cpath fill='none' stroke='%23FFE9B0' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round' d='M32 28v19M23.5 39.5 32 48l8.5-8.5'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23FFB347'/%3E%3Cstop offset='.55' stop-color='%23FF7A1A'/%3E%3Cstop offset='1' stop-color='%23C8461A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M8 3h16a2 2 0 0 1 2 2v24l-10-6.5L6 29V5a2 2 0 0 1 2-2z' fill='url(%23g)' stroke='%233A1A08' stroke-width='1.2'/%3E%3Cpath d='M16 8.5v8.5m-4-4 4 4.2 4-4.2' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=VT323&family=Doto:wght@700;900&display=swap">
 <style>
+/* Desktop anos 90/2000: janelas Platinum (Mac OS 9) com aba do BeOS no curso ativo, visor LCD estilo Winamp,
+   terminal CRT de Linux e papéis de parede anos 2000. Claro = Platinum, escuro = Graphite. */
 :root{
-  --carvao:#16110E; --fuligem:#211915; --frio:#3A2C25; --cinza:#B5A397; --osso:#F7EEE7;
-  --rubro:#B91C1C; --laranja:#F25C05; --ambar:#FFB020; --incandescente:#FFE9B0; --falha:#E5487A;
-  --linha:#2E231E; --foco:#FFB020;
-  --display:"Unbounded","Segoe UI",system-ui,sans-serif;
-  --texto:"Onest","Segoe UI",system-ui,sans-serif;
+  --cromo:#DCDCDC; --cromo2:#EDEDED; --luz:#FFFFFF; --escuro:#8A8A8A; --linha:#1E1E1E;
+  --texto:#111111; --apagado:#505050; --aba:#FFCB00; --aba-texto:#111111; --lcd:#0E1A10; --lcd-texto:#8CFF9E;
+  --azul:#3366CC; --verde:#2E9E4E; --vermelho:#C8323C; --laranja:#FF7A1A;
+  --ceu1:#1E6FD9; --ceu2:#7CC4FF; --ceu3:#DDF2FF; --sol:#FFFBE6; --morro1:#7ED957; --morro2:#2F9E44; --morro3:#1B6E3A;
+  --vidro:#FFFFFF; --aurora1:#7CC4FF; --aurora2:#B8F2E6; --estrela:#FFFFFF; --estrelas:0;
+  --titulo:"Chakra Petch","Segoe UI",system-ui,sans-serif;
+  --texto-f:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --crt:"VT323",ui-monospace,Consolas,monospace;
+  --digito:"Doto","VT323",ui-monospace,monospace;
 }
-@media (prefers-color-scheme:light){
-  :root{--carvao:#EFEDEB; --fuligem:#FFFFFF; --frio:#D9D1CB; --cinza:#6B5D54; --osso:#1F1712;
-        --linha:#E2DCD7; --incandescente:#FFB020; --foco:#B91C1C}
-}
+@media (prefers-color-scheme:dark){:root{
+  --cromo:#3B3E46; --cromo2:#474B55; --luz:#646873; --escuro:#1C1E23; --linha:#09090B;
+  --texto:#EDEDED; --apagado:#A9ACB4; --aba:#E3B300; --lcd:#06100A; --lcd-texto:#7DF59A;
+  --azul:#5B8CFF; --verde:#5FD385; --vermelho:#FF6B6B; --laranja:#FF9F43;
+  --ceu1:#050A24; --ceu2:#102A63; --ceu3:#1D4E8C; --sol:#9FE8FF; --morro1:#1F5C66; --morro2:#123D48; --morro3:#0A2330;
+  --vidro:#9FE8FF; --aurora1:#3DF2B5; --aurora2:#8A7CFF; --estrelas:1; color-scheme:dark}}
+
 *{box-sizing:border-box}
-html{background:var(--carvao)}
-body{margin:0;background:var(--carvao);color:var(--osso);font:16px/1.5 var(--texto)}
-main{max-width:980px;margin:0 auto;padding:22px 20px 80px}
+body{margin:0;background:#0C1E4A;color:var(--texto);font:15px/1.5 var(--texto-f);min-height:100vh}
 button,select,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--foco);outline-offset:3px;border-radius:6px}
+:focus-visible{outline:2px dotted var(--laranja);outline-offset:2px}
+[hidden]{display:none!important}
 
-/* topo */
-.topo{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.marca{display:flex;align-items:center;gap:10px}
-.marca svg{width:34px;height:34px;flex:none}
-.nome{font:700 17px/1 var(--display);letter-spacing:-.01em}
-.login{color:var(--cinza);font-size:14px}
-.aviso{margin-top:18px;padding:14px 16px;border-radius:12px;background:color-mix(in srgb,var(--falha) 18%,transparent);border:1px solid var(--falha);font-weight:500}
+/* papéis de parede */
+.fundo{position:fixed;inset:0;z-index:-1;pointer-events:none}
+.fundo svg{width:100%;height:100%;display:none;position:absolute;inset:0}
+body[data-papel="colina"] .fundo [data-p="colina"],body[data-papel="aqua"] .fundo [data-p="aqua"],
+body[data-papel="y2k"] .fundo [data-p="y2k"],body[data-papel="ps2"] .fundo [data-p="ps2"]{display:block}
+.bolha{animation:sobe 18s ease-in-out infinite alternate}
+.bolha:nth-of-type(2n){animation-duration:24s}
+@keyframes sobe{to{transform:translateY(-40px)}}
+.particula{animation:flutua 9s ease-in-out infinite alternate}
+.particula:nth-of-type(3n){animation-duration:13s}
+@keyframes flutua{to{transform:translateY(-60px);opacity:.2}}
+.brilho{animation:cintila 2.4s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+.brilho:nth-of-type(2n){animation-delay:1.1s}
+@keyframes cintila{to{transform:scale(.5) rotate(45deg);opacity:.4}}
 
-/* curso + mapa de calor */
-.curso{margin-top:34px}
-h1{font:700 clamp(24px,4.2vw,40px)/1.1 var(--display);letter-spacing:-.02em;margin:0;max-width:22ch;text-wrap:balance;overflow-wrap:anywhere}
-.resumo{margin:12px 0 0;color:var(--cinza);font-size:17px}
-.resumo b{font:700 22px/1 var(--display);color:var(--osso)}
-.ritmo{display:block;margin-top:6px;font-size:15px;color:var(--cinza)}
-.ritmo strong{color:var(--ambar);font-weight:600}
-.mapa{margin-top:22px;padding:18px;background:var(--fuligem);border:1px solid var(--linha);border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;transition:box-shadow .6s}
-body.turbo .mapa{box-shadow:0 0 0 1px color-mix(in srgb,var(--laranja) 55%,transparent),0 18px 60px -30px var(--laranja)}
-.modulo{display:grid;grid-template-columns:minmax(120px,210px) minmax(0,1fr);gap:14px;align-items:center;cursor:pointer}
-.modulo span{font-size:13px;color:var(--cinza);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.modulo:hover span{color:var(--osso)}
-.celulas{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
-.c{width:15px;height:15px;border-radius:4px;background:var(--frio);transition:background-color .8s,box-shadow .8s}
-.c.baixando{background:var(--rubro);box-shadow:0 0 0 2px var(--laranja);animation:brasa 1.4s ease-in-out infinite}
-.c.baixada{background:linear-gradient(160deg,#FFE9B0,var(--ambar) 70%);box-shadow:0 0 8px -2px color-mix(in srgb,var(--ambar) 70%,transparent)}
-.c.falhou{background:transparent;box-shadow:inset 0 0 0 2px var(--falha)}
-@keyframes brasa{50%{background:var(--laranja);box-shadow:0 0 0 2px var(--ambar),0 0 12px var(--laranja)}}
-.legenda{display:flex;flex-wrap:wrap;gap:8px 22px;margin:14px 0 0;padding:0;list-style:none;color:var(--cinza);font-size:14px}
-.legenda li{display:flex;align-items:center;gap:8px}
-.legenda b{color:var(--osso);font-weight:600}
+/* barra de menu */
+.menu{position:sticky;top:0;z-index:5;border-bottom:1px solid var(--linha);background:linear-gradient(var(--cromo2),var(--cromo));
+  display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap;padding:4px 16px;font-size:14px}
+.logo{display:flex;align-items:center;gap:8px;font:700 19px/1 var(--titulo);background:none;border:0;padding:0;cursor:pointer}
+.logo svg{width:26px;height:26px;filter:drop-shadow(1px 1px 0 rgb(0 0 0/.35))}
+.menu .item{background:none;border:0;padding:3px 8px;font-weight:500;cursor:pointer}
+.menu .item:hover{background:var(--azul);color:#fff}
+.direita{margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.papel{display:flex;align-items:center;gap:6px;color:var(--apagado)}
+.papel select,.campo select{background:var(--cromo2);border:1px solid var(--linha);border-radius:4px;padding:1px 4px;color:var(--texto)}
+.turbo{display:flex;align-items:center;gap:8px;border:1px solid var(--linha);border-radius:4px;padding:3px 10px 3px 6px;cursor:pointer;font-weight:600;
+  background:var(--cromo);box-shadow:inset 1px 1px 0 var(--luz),inset -1px -1px 0 var(--escuro)}
+.led{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--luz),var(--escuro));border:1px solid var(--linha)}
+.turbo[aria-pressed="true"] .led{background:radial-gradient(circle at 35% 35%,#FFE3B0,var(--laranja) 60%);box-shadow:0 0 8px var(--laranja)}
+.hora{font-variant-numeric:tabular-nums;color:var(--apagado)}
+body.acendeu .turbo .led{animation:acende .9s ease-out}
+@keyframes acende{40%{box-shadow:0 0 22px 6px var(--laranja)}}
 
-/* controle */
-.controle{margin-top:30px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
-.btn{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:0 20px;border-radius:12px;border:1px solid var(--linha);background:var(--fuligem);font-weight:600;cursor:pointer;transition:transform .15s,background-color .2s}
-.btn svg{width:18px;height:18px}
-.btn:active{transform:scale(.97)}
-.btn:disabled{opacity:.4;cursor:default;transform:none}
-.btn.quente{border:0;color:#1A0E07;background:linear-gradient(135deg,var(--ambar),var(--laranja))}
-.turbo-box{margin-left:auto;display:flex;align-items:center;gap:14px}
-.turbo-txt{text-align:right}
-.turbo-txt strong{display:block;font:700 15px/1.2 var(--display)}
-.turbo-txt small{color:var(--cinza);font-size:13px}
-.chave{position:relative;width:62px;height:34px;flex:none;cursor:pointer}
-.chave input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
-.chave i{position:absolute;inset:0;border-radius:34px;background:var(--frio);transition:background .3s}
-.chave i:before{content:"";position:absolute;width:26px;height:26px;left:4px;top:4px;border-radius:50%;background:var(--osso);transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
-.chave input:checked+i{background:linear-gradient(90deg,var(--rubro),var(--laranja),var(--ambar))}
-.chave input:checked+i:before{transform:translateX(28px);background:#FFF6E5}
-.chave input:focus-visible+i{outline:2px solid var(--foco);outline-offset:3px}
-.auto{flex-basis:100%;color:var(--cinza);font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.auto select{background:var(--fuligem);border:1px solid var(--linha);border-radius:8px;padding:3px 6px}
-.auto input{accent-color:var(--laranja);width:16px;height:16px}
-.ajustes{flex-basis:100%;border:0;color:var(--cinza);font-size:14px}
-.ajustes summary{padding:4px 0;font-weight:500;color:var(--cinza)}
-.ajustes summary:hover{color:var(--osso)}
-.ajustes .campos{display:flex;flex-wrap:wrap;gap:10px 28px;padding:10px 0 4px}
-.ajustes label{display:flex;align-items:center;gap:8px}
-.ajustes select{background:var(--fuligem);border:1px solid var(--linha);border-radius:8px;padding:3px 6px}
-.pasta{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.pasta code{font:13px/1.4 var(--texto);color:var(--osso);background:var(--fuligem);border:1px solid var(--linha);border-radius:8px;padding:5px 10px;overflow-wrap:anywhere}
-.btn.mini{min-height:34px;padding:0 14px;font-size:14px}
-.pasta input{accent-color:var(--laranja);width:16px;height:16px}
+.pagina{max-width:1100px;margin:0 auto;padding:30px 16px 80px}
 
-/* agora */
-.agora{margin-top:30px}
-h2{font:600 13px/1 var(--texto);color:var(--cinza);margin:0 0 12px;letter-spacing:.01em}
-.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:12px 0;border-top:1px solid var(--linha)}
-.item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item .m{color:var(--cinza);font-size:13px}
-.item .p{font:700 15px/1.4 var(--display);grid-row:span 2;align-self:center}
-.trilho{grid-column:1/-1;height:6px;border-radius:6px;background:var(--frio);overflow:hidden}
-.trilho i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--rubro),var(--laranja),var(--ambar));transition:width .8s}
+/* janela Platinum com aba BeOS */
+.janela{position:relative;margin-top:30px;min-width:0;display:flex;flex-direction:column;border:1px solid var(--linha);
+  box-shadow:inset 1px 1px 0 var(--luz),inset -1px -1px 0 var(--escuro),3px 4px 0 rgb(0 0 0/.35);background:var(--cromo)}
+.aba{position:absolute;bottom:100%;left:-1px;max-width:calc(100% + 2px);display:flex;align-items:center;gap:8px;padding:3px 12px 3px 8px;
+  border:1px solid var(--linha);border-bottom:0;background:linear-gradient(var(--cromo2),var(--cromo));font:600 13px/1.4 var(--titulo);white-space:nowrap}
+.aba span{overflow:hidden;text-overflow:ellipsis}
+.ativa .aba{background:linear-gradient(#FFE36B,var(--aba));color:var(--aba-texto)}
+.fechar{width:12px;height:12px;flex:none;border:1px solid var(--linha);background:var(--cromo2);box-shadow:inset 1px 1px 0 var(--luz)}
+.ativa .fechar{background:#FFF3B8}
+.barra{height:16px;margin:4px 4px 0;background:repeating-linear-gradient(var(--escuro) 0 1px,var(--luz) 1px 2px,transparent 2px 3px);opacity:.6}
+.corpo{margin:6px;padding:16px;background:var(--cromo2);border:1px solid var(--escuro);display:flex;flex-direction:column;gap:12px;flex:1;min-width:0}
 
-/* lista */
-.aulas{margin-top:34px}
-.filtro{display:flex;align-items:center;gap:8px;color:var(--cinza);font-size:14px;margin-bottom:6px}
-.filtro input{accent-color:var(--laranja);width:16px;height:16px}
-details{border-top:1px solid var(--linha)}
-summary{cursor:pointer;padding:13px 2px;display:flex;gap:10px;align-items:center;font-weight:600;list-style:none}
-summary::-webkit-details-marker{display:none}
-summary .n{margin-left:auto;color:var(--cinza);font-weight:500;font-size:14px;font-variant-numeric:tabular-nums}
-summary svg{width:14px;height:14px;transition:transform .2s;flex:none;color:var(--cinza)}
-details[open] summary svg{transform:rotate(90deg)}
-.aula{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:10px;padding:7px 2px 7px 24px;font-size:15px;align-items:center}
-.aula svg{width:16px;height:16px}
-.aula .info{color:var(--cinza);font-size:13px;text-align:right}
-.acoes{display:flex;gap:2px}
-.acao{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--cinza);cursor:pointer}
-.acao:hover{background:var(--fuligem);color:var(--ambar)}
-.acao svg{width:17px;height:17px}
-.ok svg{color:var(--ambar)} .erro svg,.erro .info{color:var(--falha)} .vai svg{color:var(--laranja)} .espera svg{color:var(--frio)}
-.vazio{color:var(--cinza);padding:28px 0}
-.vazio ol{margin:14px 0 0;padding-left:22px;color:var(--osso)}
-.vazio li{margin:6px 0}
+h1{font:700 clamp(28px,5vw,46px)/1.05 var(--titulo);margin:0;letter-spacing:-.01em;text-wrap:balance;overflow-wrap:anywhere}
+h2{font:700 22px/1.15 var(--titulo);margin:0;overflow-wrap:anywhere}
+.cabeca{display:flex;align-items:end;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;color:#fff;
+  text-shadow:0 1px 0 rgb(0 0 0/.5),0 2px 10px rgb(0 0 0/.45)}
+.cabeca p{margin:0;max-width:52ch;font-size:14px}
+.aviso{margin-bottom:14px;padding:12px 14px;border:1px solid var(--linha);background:var(--aba);color:#111;font-weight:500;
+  box-shadow:inset 1px 1px 0 #FFF3B8,3px 4px 0 rgb(0 0 0/.35)}
 
-/* um único momento: a chama acende quando o Turbo liga */
-body.acendeu .marca svg{animation:acende .9s cubic-bezier(.3,1.5,.5,1)}
-@keyframes acende{35%{transform:scale(1.35) rotate(-6deg);filter:drop-shadow(0 0 12px var(--laranja))}}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px 24px;margin-top:6px}
 
-@media (max-width:640px){
-  .modulo{grid-template-columns:minmax(0,1fr);gap:6px}
-  .aula{padding-left:4px}
-  .aula .info{max-width:40vw}
-  .turbo-box{margin-left:0;width:100%;justify-content:space-between}
-  .turbo-txt{text-align:left}
-}
-@media (prefers-reduced-motion:reduce){
-  *,*:before{animation:none!important;transition:none!important}
-}
+.progresso{height:16px;border:1px solid var(--linha);background:var(--cromo2);box-shadow:inset 1px 1px 0 var(--escuro);overflow:hidden}
+.progresso i{display:block;height:100%;width:var(--p);background:linear-gradient(var(--luz) -60%,var(--azul) 55%,color-mix(in srgb,var(--azul) 70%,#000));
+  border-right:1px solid var(--linha);transition:width .8s}
+.progresso.anda i{background:repeating-linear-gradient(-45deg,var(--azul) 0 8px,color-mix(in srgb,var(--azul) 55%,var(--luz)) 8px 16px);
+  background-size:22.6px 22.6px;animation:anda .8s linear infinite}
+.progresso.ok i{background:linear-gradient(var(--luz) -60%,var(--verde) 55%,color-mix(in srgb,var(--verde) 70%,#000))}
+@keyframes anda{to{background-position:22.6px 0}}
+.mods{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px}
+.mods i{height:6px;background:linear-gradient(90deg,var(--azul) var(--p),var(--escuro) 0);opacity:.75}
+
+.lcd{background:var(--lcd);color:var(--lcd-texto);border:1px solid var(--linha);box-shadow:inset 2px 2px 0 rgb(0 0 0/.6);padding:8px 12px;
+  display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;text-shadow:0 0 6px color-mix(in srgb,var(--lcd-texto) 60%,transparent);min-width:0}
+.lcd b{font:900 30px/1 var(--digito);letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.lcd span{font:20px/1 var(--crt)}
+.lcd .apagado{opacity:.55}
+.lcd.grande b{font-size:clamp(40px,8vw,64px)}
+.letreiro{flex-basis:100%;overflow:hidden;white-space:nowrap;font:20px/1.2 var(--crt)}
+.letreiro span{display:inline-block;padding-left:100%;animation:corre 16s linear infinite}
+@keyframes corre{to{transform:translateX(-100%)}}
+
+.estado{font-size:13.5px;display:flex;gap:8px;align-items:center;font-weight:500}
+.estado:before{content:"";width:10px;height:10px;border-radius:50%;border:1px solid var(--linha);background:var(--escuro);flex:none}
+.estado.vivo:before{background:var(--laranja);box-shadow:0 0 6px var(--laranja)}
+.estado.ok:before{background:var(--verde)}
+
+.botoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto;align-items:center}
+.btn{min-height:34px;padding:0 16px;border:1px solid var(--linha);border-radius:5px;font-weight:600;font-size:14px;cursor:pointer;
+  background:linear-gradient(var(--cromo2),var(--cromo));box-shadow:inset 1px 1px 0 var(--luz),inset -1px -1px 0 var(--escuro)}
+.btn:active{background:var(--escuro);color:var(--cromo2);box-shadow:inset 1px 1px 0 var(--linha)}
+.btn:disabled{opacity:.45;cursor:default}
+.padrao{border:2px solid var(--linha);border-radius:8px;padding:2px;display:inline-flex}
+.confirma{border:1px solid var(--linha);background:var(--cromo);padding:10px 12px;font-size:13.5px;display:grid;gap:10px;
+  box-shadow:inset 1px 1px 0 var(--luz),inset -1px -1px 0 var(--escuro)}
+.confirma strong{display:flex;gap:8px;align-items:center}
+.confirma strong:before{content:"!";display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--aba);color:#111;border:1px solid var(--linha);font-weight:700;flex:none}
+.leiame ol{margin:0;padding-left:22px;display:grid;gap:4px;font-size:14px}
+
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.campo{display:grid;gap:8px;align-content:start;font-size:14px;min-width:0;padding:12px;border:1px solid var(--escuro);box-shadow:inset 1px 1px 0 var(--luz)}
+.campo b{font:700 15px/1.2 var(--titulo)}
+.campo code{overflow-wrap:anywhere;color:var(--apagado);font-size:13px}
+.campo label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.campo input[type=checkbox]{accent-color:var(--laranja);width:16px;height:16px}
+
+/* tela do curso */
+.duas{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 24px;align-items:start}
+.lista table{width:100%;border-collapse:collapse;font-size:14px;background:var(--cromo2)}
+.lista th{text-align:left;font-weight:600;padding:4px 8px;background:linear-gradient(var(--cromo2),var(--cromo));border:1px solid var(--escuro);box-shadow:inset 1px 1px 0 var(--luz)}
+.lista td{padding:4px 8px;white-space:nowrap;vertical-align:middle}
+.lista td:first-child{white-space:normal;overflow-wrap:anywhere}
+.lista tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--cromo) 55%,var(--cromo2))}
+.lista tr.mod td{font-weight:600;cursor:pointer}
+.lista tr.mod:hover td{background:color-mix(in srgb,var(--azul) 18%,var(--cromo2))}
+.lista .num{text-align:right;font-variant-numeric:tabular-nums}
+.lista .recuo{padding-left:26px}
+.selo{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.selo:before{content:"";width:9px;height:9px;border-radius:50%;border:1px solid var(--linha);background:var(--escuro);flex:none}
+.selo.ok:before{background:var(--verde)} .selo.vai:before{background:var(--laranja)} .selo.erro:before{background:var(--vermelho)}
+.selo.erro{color:var(--vermelho)}
+.acao{width:28px;height:26px;border:1px solid var(--linha);border-radius:4px;background:linear-gradient(var(--cromo2),var(--cromo));
+  box-shadow:inset 1px 1px 0 var(--luz);cursor:pointer;display:inline-grid;place-items:center;margin-left:4px;padding:0}
+.acao svg{width:13px;height:13px}
+.rolagem{overflow-x:auto;padding:0}
+.filtro{display:flex;align-items:center;gap:6px;font-size:13.5px;padding:8px 10px 4px}
+.filtro input{accent-color:var(--laranja)}
+
+.crt{background:#050806;color:#9DFFB0;font:19px/1.2 var(--crt);min-height:260px;gap:2px;border-color:var(--linha);position:relative;
+  text-shadow:0 0 5px rgb(120 255 150/.55)}
+.crt:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgb(0 0 0/.25) 2px 3px)}
+.crt .linha{white-space:pre-wrap;overflow-wrap:anywhere}
+.crt .prompt{color:#FFD166} .crt .cinza{color:#5FAF73} .crt .erro{color:#FF8A8A}
+.cursor{display:inline-block;width:10px;height:17px;background:#9DFFB0;vertical-align:-2px;animation:pisca 1s steps(1) infinite}
+@keyframes pisca{50%{opacity:0}}
+
+@media (max-width:800px){.duas{grid-template-columns:minmax(0,1fr)}.direita{margin-left:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
-<main>
-  <header class="topo">
-    <div class="marca">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="calor" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#B91C1C"/><stop offset=".45" stop-color="#F25C05"/><stop offset="1" stop-color="#FFB020"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="#16110E"/><path fill="url(#calor)" d="M33 5c2 9 9 14 13 20 4 5 6 10 6 15 0 11-9 19-20 19S12 51 12 40c0-7 3-12 8-17 0 5 2 8 5 10-1-11 3-20 8-28z"/><path fill="none" stroke="#FFE9B0" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" d="M32 28v19M23.5 39.5 32 48l8.5-8.5"/></svg>
-      <span class="nome">Baixai</span>
-    </div>
-    <div class="login" id="login"></div>
-  </header>
+<body data-papel="aqua">
+<div class="fundo" aria-hidden="true">
+  <svg data-p="aqua" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="aq-ceu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062A6B"/><stop offset=".5" stop-color="#1B62C9"/><stop offset="1" stop-color="#7FC1FF"/></linearGradient>
+      <linearGradient id="aq-faixa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#BFE3FF" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <filter id="aq-borra"><feGaussianBlur stdDeviation="6"/></filter>
+    </defs>
+    <rect width="1600" height="1000" fill="url(#aq-ceu)"/>
+    <path d="M-100 700C250 420 700 380 1000 520S1500 760 1750 600V1100H-100Z" fill="url(#aq-faixa)"/>
+    <path d="M-100 820C300 560 760 560 1080 680S1520 860 1750 760V1100H-100Z" fill="url(#aq-faixa)" opacity=".7"/>
+    <path d="M-100 380C300 180 650 260 980 360S1450 420 1750 220" stroke="#fff" stroke-opacity=".5" stroke-width="3" fill="none" filter="url(#aq-borra)"/>
+    <path d="M-100 420C320 230 680 300 1000 400S1460 460 1750 270" stroke="#fff" stroke-opacity=".8" stroke-width="1.5" fill="none"/>
+    <path d="M-100 700C250 420 700 380 1000 520S1500 760 1750 600" stroke="#fff" stroke-opacity=".9" stroke-width="2" fill="none"/>
+    <ellipse cx="1180" cy="520" rx="420" ry="60" fill="#fff" opacity=".18" filter="url(#aq-borra)" transform="rotate(-12 1180 520)"/>
+  </svg>
+  <svg data-p="y2k" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="y-ceu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4CC9F0"/><stop offset=".55" stop-color="#7B9CFF"/><stop offset="1" stop-color="#C77DFF"/></linearGradient>
+      <pattern id="y-grade" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#fff" stroke-opacity=".22"/></pattern>
+      <radialGradient id="y-bala" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".2" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <filter id="y-borra"><feGaussianBlur stdDeviation="40"/></filter>
+    </defs>
+    <rect width="1600" height="1000" fill="url(#y-ceu)"/>
+    <circle cx="260" cy="760" r="260" fill="#FF9F1C" opacity=".75" filter="url(#y-borra)"/>
+    <circle cx="1350" cy="220" r="240" fill="#F15BB5" opacity=".7" filter="url(#y-borra)"/>
+    <circle cx="1200" cy="860" r="220" fill="#B5E61D" opacity=".6" filter="url(#y-borra)"/>
+    <rect width="1600" height="1000" fill="url(#y-grade)"/>
+    <circle cx="300" cy="300" r="120" fill="#00B4D8" opacity=".55"/><circle cx="300" cy="300" r="120" fill="url(#y-bala)"/>
+    <circle cx="1320" cy="640" r="150" fill="#FF7A1A" opacity=".55"/><circle cx="1320" cy="640" r="150" fill="url(#y-bala)"/>
+    <circle cx="760" cy="860" r="70" fill="#9B5DE5" opacity=".6"/><circle cx="760" cy="860" r="70" fill="url(#y-bala)"/>
+    <circle cx="1500" cy="420" r="40" fill="#B5E61D" opacity=".7"/><circle cx="1500" cy="420" r="40" fill="url(#y-bala)"/>
+    <g fill="#fff">
+      <path class="brilho" d="M560 160l10 34 34 10-34 10-10 34-10-34-34-10 34-10z"/>
+      <path class="brilho" d="M1080 120l7 24 24 7-24 7-7 24-7-24-24-7 24-7z"/>
+      <path class="brilho" d="M180 520l6 20 20 6-20 6-6 20-6-20-20-6 20-6z"/>
+      <path class="brilho" d="M1460 820l9 30 30 9-30 9-9 30-9-30-30-9 30-9z"/>
+    </g>
+  </svg>
+  <svg data-p="ps2" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <radialGradient id="p-ceu" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#173A8C"/><stop offset=".55" stop-color="#081538"/><stop offset="1" stop-color="#01030C"/></radialGradient>
+      <linearGradient id="p-torre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FB4FF" stop-opacity="0"/><stop offset=".5" stop-color="#7FB4FF" stop-opacity=".35"/><stop offset="1" stop-color="#CFE3FF" stop-opacity=".75"/></linearGradient>
+      <linearGradient id="p-chao" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E8CFF" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="1600" height="1000" fill="url(#p-ceu)"/>
+    <g fill="url(#p-torre)">
+      <rect x="180" y="420" width="46" height="400"/><rect x="250" y="520" width="30" height="300"/><rect x="320" y="300" width="60" height="520"/>
+      <rect x="470" y="560" width="26" height="260"/><rect x="1080" y="380" width="54" height="440"/><rect x="1170" y="500" width="34" height="320"/>
+      <rect x="1250" y="260" width="70" height="560"/><rect x="1380" y="470" width="40" height="350"/><rect x="1460" y="600" width="24" height="220"/>
+      <rect x="700" y="640" width="20" height="180"/><rect x="860" y="600" width="28" height="220"/>
+    </g>
+    <rect y="820" width="1600" height="180" fill="url(#p-chao)"/>
+    <path d="M0 820H1600" stroke="#9CC2FF" stroke-opacity=".6"/>
+    <g fill="#CFE3FF">
+      <circle class="particula" cx="220" cy="380" r="3"/><circle class="particula" cx="420" cy="260" r="2"/><circle class="particula" cx="610" cy="520" r="2.5"/>
+      <circle class="particula" cx="800" cy="300" r="2"/><circle class="particula" cx="980" cy="460" r="3"/><circle class="particula" cx="1150" cy="240" r="2"/>
+      <circle class="particula" cx="1300" cy="200" r="2.5"/><circle class="particula" cx="1450" cy="380" r="2"/><circle class="particula" cx="700" cy="160" r="1.8"/>
+      <circle class="particula" cx="300" cy="160" r="2"/><circle class="particula" cx="1520" cy="560" r="2.5"/><circle class="particula" cx="900" cy="700" r="2"/>
+    </g>
+  </svg>
+  <svg data-p="colina" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="c-ceu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ceu1)"/><stop offset=".55" stop-color="var(--ceu2)"/><stop offset="1" stop-color="var(--ceu3)"/></linearGradient>
+      <radialGradient id="c-sol" cx=".78" cy=".2" r=".45"><stop offset="0" stop-color="var(--sol)" stop-opacity=".95"/><stop offset=".25" stop-color="var(--sol)" stop-opacity=".35"/><stop offset="1" stop-color="var(--sol)" stop-opacity="0"/></radialGradient>
+      <linearGradient id="c-m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--morro1)"/><stop offset="1" stop-color="var(--morro2)"/></linearGradient>
+      <linearGradient id="c-m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--morro2)"/><stop offset="1" stop-color="var(--morro3)"/></linearGradient>
+      <linearGradient id="c-vidro" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--vidro)" stop-opacity="0"/><stop offset=".5" stop-color="var(--vidro)" stop-opacity=".55"/><stop offset="1" stop-color="var(--vidro)" stop-opacity="0"/></linearGradient>
+      <linearGradient id="c-aurora" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--aurora1)" stop-opacity="0"/><stop offset=".4" stop-color="var(--aurora1)" stop-opacity=".55"/><stop offset=".75" stop-color="var(--aurora2)" stop-opacity=".45"/><stop offset="1" stop-color="var(--aurora2)" stop-opacity="0"/></linearGradient>
+      <radialGradient id="c-bolha" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="#fff" stop-opacity=".15"/><stop offset=".85" stop-color="var(--vidro)" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".6"/></radialGradient>
+      <filter id="c-borra"><feGaussianBlur stdDeviation="18"/></filter>
+    </defs>
+    <rect width="1600" height="1000" fill="url(#c-ceu)"/>
+    <g style="opacity:var(--estrelas)" fill="var(--estrela)">
+      <circle cx="120" cy="80" r="1.6"/><circle cx="300" cy="190" r="1.2"/><circle cx="520" cy="60" r="1.8"/><circle cx="700" cy="150" r="1.1"/>
+      <circle cx="880" cy="40" r="1.5"/><circle cx="1050" cy="210" r="1.2"/><circle cx="1230" cy="90" r="1.7"/><circle cx="1420" cy="170" r="1.3"/>
+    </g>
+    <rect width="1600" height="1000" fill="url(#c-sol)"/>
+    <path d="M-100 330C300 170 620 420 1000 250S1500 160 1750 260" stroke="url(#c-aurora)" stroke-width="120" fill="none" filter="url(#c-borra)" style="opacity:calc(.25 + .75 * var(--estrelas))"/>
+    <path d="M-100 520C260 380 700 640 1100 470S1550 380 1750 430" stroke="url(#c-vidro)" stroke-width="5" fill="none"/>
+    <path d="M-100 600C320 470 760 730 1160 560S1580 470 1750 520" stroke="url(#c-vidro)" stroke-width="10" fill="none" opacity=".5"/>
+    <path d="M-50 800C300 650 650 690 980 760S1450 700 1650 640V1000H-50Z" fill="url(#c-m2)"/>
+    <path d="M-50 860C260 720 620 730 900 800S1300 900 1650 820V1000H-50Z" fill="url(#c-m1)"/>
+    <circle class="bolha" cx="190" cy="640" r="46" fill="url(#c-bolha)" stroke="#fff" stroke-opacity=".5"/>
+    <circle class="bolha" cx="1380" cy="600" r="60" fill="url(#c-bolha)" stroke="#fff" stroke-opacity=".5"/>
+    <circle class="bolha" cx="1480" cy="470" r="26" fill="url(#c-bolha)" stroke="#fff" stroke-opacity=".5"/>
+  </svg>
+</div>
+
+<nav class="menu">
+  <button class="logo" id="logo" aria-label="Baixai, seus cursos">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><defs>
+      <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB347"/><stop offset=".55" stop-color="#FF7A1A"/><stop offset="1" stop-color="#C8461A"/></linearGradient>
+      <linearGradient id="br" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+      <path d="M8 3h16a2 2 0 0 1 2 2v24l-10-6.5L6 29V5a2 2 0 0 1 2-2z" fill="url(#lg)" stroke="#3A1A08" stroke-width="1.2"/>
+      <path d="M8.5 4.5h15v8c-5 2-10 2-15 0z" fill="url(#br)"/>
+      <path d="M16 8.5v8.5m-4-4 4 4.2 4-4.2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    Baixai
+  </button>
+  <button class="item" id="irCursos">Cursos</button>
+  <button class="item" id="irAjustes">Ajustes</button>
+  <div class="direita">
+    <label class="papel">Papel de parede <select id="papel">
+      <option value="aqua">Aqua</option><option value="y2k">Y2K</option><option value="ps2">PS2</option><option value="colina">Colina</option>
+    </select></label>
+    <button class="turbo" id="turbo" aria-pressed="false"><i class="led"></i><span id="turboTxt">Turbo</span></button>
+    <span class="hora" id="login"></span>
+    <span class="hora" id="relogio"></span>
+  </div>
+</nav>
+
+<div class="pagina">
   <div id="aviso"></div>
 
-  <section class="curso">
-    <h1 id="curso">Baixai</h1>
-    <p class="resumo" id="resumo"></p>
-    <div class="mapa" id="mapa" aria-hidden="true" hidden></div>
-    <ul class="legenda" id="legenda" hidden>
-      <li><i class="c baixada"></i><span><b id="nBaixada">0</b> baixadas</span></li>
-      <li><i class="c baixando"></i><span><b id="nBaixando">0</b> baixando</span></li>
-      <li><i class="c falhou"></i><span><b id="nFalhou">0</b> falharam</span></li>
-      <li><i class="c"></i><span><b id="nFalta">0</b> faltam</span></li>
-    </ul>
-  </section>
+  <!-- VITRINE -->
+  <main id="inicio">
+    <div class="cabeca">
+      <h1>Seus cursos</h1>
+      <p>Um curso baixa por vez. Baixar outro pausa o atual, que continua de onde parou depois.</p>
+    </div>
+    <div class="grade" id="grade"></div>
 
-  <section class="controle" id="controle" hidden>
-    <button class="btn quente" id="rodar"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg><span>Rodar</span></button>
-    <button class="btn" id="pausar"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>Pausar</button>
-    <button class="btn" id="falhas" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>Tentar falhas de novo</button>
-    <div class="turbo-box">
-      <div class="turbo-txt"><strong id="modoTitulo">Turbo</strong><small id="modoSub"></small></div>
-      <label class="chave"><input type="checkbox" id="turbo" role="switch" aria-label="Modo Turbo"><i></i></label>
-    </div>
-    <div class="auto">
-      <input type="checkbox" id="autoAtivo"><label for="autoAtivo">Ligar o Turbo sozinho das</label>
-      <select id="ini" aria-label="Início do Turbo automático"></select> às
-      <select id="fim" aria-label="Fim do Turbo automático"></select>
-      <span id="manual"></span>
-    </div>
-    <details class="ajustes">
-      <summary>Ajustes</summary>
-      <div class="campos">
-        <label>Turbo baixa <select id="turboAulas" aria-label="Aulas ao mesmo tempo no Turbo"></select> aulas ao mesmo tempo</label>
-        <label>Modo leve usa até <select id="leveKbps" aria-label="Limite de banda do modo leve">
-          <option value="256">256 KB/s</option><option value="512">512 KB/s</option><option value="1024">1 MB/s</option>
-          <option value="2048">2 MB/s</option><option value="5120">5 MB/s</option><option value="10240">10 MB/s</option>
-        </select></label>
-        <div class="pasta">
-          <span>Pasta de download</span>
-          <code id="pastaAtual"></code>
-          <button class="btn mini" id="escolherPasta">Escolher pasta</button>
-          <label><input type="checkbox" id="moverPasta" checked> Levar junto o que já baixou</label>
+    <section class="janela" id="ajustes" style="margin-top:48px">
+      <div class="aba"><i class="fechar"></i><span>Painel de controle</span></div>
+      <div class="barra"></div>
+      <div class="corpo">
+        <div class="campos">
+          <div class="campo"><b>Pasta de download</b><code id="pastaAtual"></code>
+            <label><input type="checkbox" id="moverPasta" checked> Levar junto o que já baixou</label>
+            <div class="botoes"><button class="btn" id="escolherPasta">Escolher pasta…</button></div></div>
+          <div class="campo"><b>Turbo sozinho à noite</b>
+            <label><input type="checkbox" id="autoAtivo"> Ligar das <select id="ini" aria-label="Início do Turbo automático"></select> às <select id="fim" aria-label="Fim do Turbo automático"></select></label>
+            <span class="hora" id="manual"></span></div>
+          <div class="campo"><b>Velocidade</b>
+            <label>Turbo baixa <select id="turboAulas" aria-label="Aulas ao mesmo tempo no Turbo"></select> aulas por vez</label>
+            <label>Fora do Turbo, até <select id="leveKbps" aria-label="Limite de banda fora do Turbo">
+              <option value="256">256 KB/s</option><option value="512">512 KB/s</option><option value="1024">1 MB/s</option>
+              <option value="2048">2 MB/s</option><option value="5120">5 MB/s</option><option value="10240">10 MB/s</option></select></label></div>
         </div>
       </div>
-    </details>
-  </section>
+    </section>
+  </main>
 
-  <section class="agora" id="agora" hidden>
-    <h2>Baixando agora</h2>
-    <div id="agoraLista"></div>
-  </section>
+  <!-- TELA DO CURSO -->
+  <main id="curso" hidden>
+    <button class="btn" id="voltar">◂ Seus cursos</button>
+    <section class="janela" id="cJanela" style="margin-top:40px">
+      <div class="aba"><i class="fechar"></i><span id="cAba"></span></div>
+      <div class="barra"></div>
+      <div class="corpo">
+        <h1 id="cTitulo"></h1>
+        <div class="lcd grande" id="cLcd"></div>
+        <div class="progresso" id="cProgresso"><i></i></div>
+        <div class="botoes" id="cBotoes"></div>
+      </div>
+    </section>
+    <div class="duas">
+      <section class="janela lista" style="margin-top:40px">
+        <div class="aba"><i class="fechar"></i><span>Aulas</span></div>
+        <div class="barra"></div>
+        <div class="corpo rolagem">
+          <label class="filtro"><input type="checkbox" id="pendentes"> Mostrar só o que falta</label>
+          <table><thead><tr><th>Nome</th><th class="num">Aulas</th><th>Estado</th></tr></thead><tbody id="tabela"></tbody></table>
+        </div>
+      </section>
+      <section class="janela" style="margin-top:40px" id="cTerminal">
+        <div class="aba"><i class="fechar"></i><span>Terminal</span></div>
+        <div class="barra"></div>
+        <div class="corpo crt" id="term"></div>
+      </section>
+    </div>
+  </main>
+</div>
 
-  <section class="aulas" id="aulas" hidden>
-    <label class="filtro"><input type="checkbox" id="pendentes"> Mostrar só o que falta</label>
-    <div id="lista"></div>
-  </section>
-
-  <div class="vazio" id="vazio" hidden>
-    <p>Nenhum curso por aqui ainda. Para trazer um:</p>
-    <ol>
-      <li>Abra o curso na Hotmart.</li>
-      <li>Na extensão, clique em <b>Escanear grade</b> e depois em <b>Coletar vídeos</b>.</li>
-      <li>Clique em <b>Enviar para o painel</b>.</li>
-    </ol>
-  </div>
-</main>
 <script>
 const $ = id => document.getElementById(id);
-const ICONE = {
-  baixada:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
-  baixando:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 2c.6 3.4 3.2 5.2 4.7 7.4 1.4 2 2.1 3.8 2.1 5.7C19.3 19 16 22 12 22s-7.3-3-7.3-6.9c0-2.6 1.2-4.5 3-6.3 0 1.9.8 3 1.9 3.7-.4-4.2 1.1-7.5 2.9-10.5z"/></svg>',
-  falhou:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-  falta:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4"/></svg>'
-};
-const CLASSE = {baixada:'ok', baixando:'vai', falhou:'erro', falta:'espera'};
-const SETA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
-const abertos = new Set();
-let ultimo = null, ocupado = false, turboAntes = null;
-
-for (const s of [$('ini'), $('fim')]) for (let h = 0; h < 24; h++) s.add(new Option(h + 'h', h));
-for (let n = 1; n <= 6; n++) $('turboAulas').add(new Option(n, n));
-const modos = () => cmd('/modos', {turbo_aulas: +$('turboAulas').value, leve_kbps: +$('leveKbps').value});
-$('turboAulas').onchange = modos; $('leveKbps').onchange = modos;
-$('escolherPasta').onclick = async () => {
-  const b = $('escolherPasta'), antes = b.textContent;
-  b.disabled = true; b.textContent = 'Escolha na janela que abriu';
-  ocupado = true;
-  try {
-    const r = await (await fetch('/escolher_pasta', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
-    if (r.pasta) {
-      b.textContent = $('moverPasta').checked ? 'Movendo os arquivos…' : 'Trocando…';
-      const t = await fetch('/pasta', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({pasta: r.pasta, mover: $('moverPasta').checked})});
-      if (!t.ok) $('aviso').innerHTML = `<div class="aviso">${esc((await t.json()).erro || 'Não deu para trocar a pasta.')}</div>`;
-    }
-  } finally { b.disabled = false; b.textContent = antes; ocupado = false; atualizar(); }
-};
-const ABRIR = {
-  video:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
-  pasta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>'
-};
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtVel = b => b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB/s' : Math.round(b / 1024) + ' KB/s';
 const fmtTempo = s => s < 3600 ? Math.max(1, Math.round(s / 60)) + ' min' : Math.floor(s / 3600) + 'h' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
-const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// "formacao-donos-de-grafica" (slug da Hotmart) -> "Formacao donos de grafica"
+const nomeBonito = n => !n ? '' : /\s/.test(n) ? n : n.replace(/[-_]+/g, ' ').replace(/^./, c => c.toUpperCase());
+const tres = n => String(n).padStart(3, '0');
+const ABRIR = {
+  video:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
+  pasta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>'
+};
+const JANELA = (aba, corpo, cls = '') => `<article class="janela ${cls}"><div class="aba"><i class="fechar"></i><span>${esc(aba)}</span></div><div class="barra"></div><div class="corpo">${corpo}</div></article>`;
 
+let est = null, cursos = [], vendo = null, outro = null, confirmar = null, ocupado = false, turboAntes = null;
+const abertos = new Set();
+
+async function post(caminho, corpo){
+  const r = await fetch(caminho, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(corpo || {})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || 'O painel recusou o pedido.');
+  return j;
+}
+const aviso = t => $('aviso').innerHTML = t ? `<div class="aviso" role="alert">${esc(t)}</div>` : '';
 async function cmd(caminho, corpo){
   ocupado = true;
-  try { await fetch(caminho, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(corpo || {})}); }
+  try { await post(caminho, corpo); aviso(''); }
+  catch (e) { aviso(e.message); }
   finally { ocupado = false; atualizar(); }
 }
-$('rodar').onclick = () => cmd('/rodar');
-$('pausar').onclick = () => cmd('/pausar');
-$('falhas').onclick = () => cmd('/tentar_falhas');
-$('turbo').onchange = e => cmd('/turbo', {ligado: e.target.checked});
-const auto = () => cmd('/auto', {ativo: $('autoAtivo').checked, inicio: +$('ini').value, fim: +$('fim').value});
-$('autoAtivo').onchange = auto; $('ini').onchange = auto; $('fim').onchange = auto;
-$('pendentes').onchange = () => ultimo && lista(ultimo);
 
-// "formacao-donos-de-grafica" (slug da Hotmart) -> "Formacao donos de grafica"
-const nomeBonito = n => /\s/.test(n) ? n : n.replace(/[-_]+/g, ' ').replace(/^./, c => c.toUpperCase());
+/* ---------- navegação: #cursos ou #curso:<pasta> ---------- */
+function rota(){
+  const m = location.hash.match(/^#curso:(.+)$/);
+  vendo = m ? decodeURIComponent(m[1]) : null;
+  $('curso').hidden = !vendo; $('inicio').hidden = !!vendo;
+  outro = null; confirmar = null;
+  if (vendo && est && vendo !== est.pasta_curso) carregarOutro();
+  desenhar(); scrollTo(0, 0);
+}
+const abrirCurso = p => { location.hash = 'curso:' + encodeURIComponent(p); };
+const irInicio = () => { location.hash = 'cursos'; };
+async function carregarOutro(){
+  try { outro = await post('/ver_curso', {pasta: vendo}); } catch (e) { aviso(e.message); irInicio(); }
+  desenhar();
+}
 
+/* ---------- vitrine ---------- */
+function vitrine(){
+  let html = '';
+  for (const c of cursos){
+    const ativo = c.pasta === est.pasta_curso, rodando = ativo && est.rodando;
+    const feitas = ativo ? est.contagem.baixada : c.feitas, total = c.total;
+    const p = total ? Math.round(feitas / total * 100) : 0, completo = total > 0 && feitas === total;
+    const estado = rodando ? ['vivo', est.velocidade ? `Baixando a ${fmtVel(est.velocidade)}${est.eta_segundos ? `, termina em cerca de ${fmtTempo(est.eta_segundos)}` : ''}` : 'Baixando']
+                 : completo ? ['ok', 'Completo'] : ['', `Pausado, faltam ${total - feitas} aulas`];
+    let botoes = `<span class="padrao"><button class="btn" data-abrir="${esc(c.pasta)}">Abrir</button></span>`;
+    if (rodando) botoes += '<button class="btn" data-pausar>Pausar</button>';
+    else if (!completo) botoes += ativo ? '<button class="btn" data-rodar>Continuar</button>' : `<button class="btn" data-baixar="${esc(c.pasta)}">Baixar este</button>`;
+    const pergunta = confirmar === c.pasta ? `<div class="confirma" role="status"><strong>Pausar o outro curso?</strong>
+      Baixar este curso pausa ${esc(nomeBonito(est.curso))}. Ele continua de onde parou depois.
+      <div class="botoes"><button class="btn" data-nao>Deixar como está</button><span class="padrao"><button class="btn" data-sim="${esc(c.pasta)}">Baixar este agora</button></span></div></div>` : '';
+    html += JANELA(c.pasta, `<h2>${esc(nomeBonito(c.nome))}</h2>
+      <div class="lcd"><b>${tres(feitas)}</b><span class="apagado">/${total} aulas</span><span>${p}%</span></div>
+      <div class="progresso ${rodando ? 'anda' : completo ? 'ok' : ''}" style="--p:${p}%"><i></i></div>
+      <div class="mods" aria-hidden="true">${c.modulos.map(m => `<i style="--p:${m}%"></i>`).join('')}</div>
+      <div class="estado ${estado[0]}">${esc(estado[1])}</div>
+      ${pergunta || `<div class="botoes">${botoes}</div>`}`, ativo ? 'ativa' : '');
+  }
+  html += JANELA('LEIA-ME', `<h2>${cursos.length ? 'Adicionar outro curso' : 'Adicionar um curso'}</h2><ol>
+    <li>Abra uma aula do curso na Hotmart.</li><li>Clique na extensão <b>Baixai</b>.</li><li>Clique em <b>Enviar curso para o painel</b>.</li></ol>`, 'leiame');
+  $('grade').innerHTML = html;
+}
+$('grade').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.abrir) abrirCurso(b.dataset.abrir);
+  else if (b.dataset.pausar !== undefined) cmd('/pausar');
+  else if (b.dataset.rodar !== undefined) cmd('/rodar');
+  else if (b.dataset.baixar){ if (est.rodando){ confirmar = b.dataset.baixar; vitrine(); } else cmd('/baixar_curso', {pasta: b.dataset.baixar}); }
+  else if (b.dataset.nao !== undefined){ confirmar = null; vitrine(); }
+  else if (b.dataset.sim){ confirmar = null; cmd('/baixar_curso', {pasta: b.dataset.sim}); }
+};
+
+/* ---------- tela do curso ---------- */
 function porModulo(aulas){
   const mods = new Map();
   aulas.forEach((a, i) => { a.i = i; if (!mods.has(a.modulo)) mods.set(a.modulo, []); mods.get(a.modulo).push(a); });
   return mods;
 }
+const SELO = {baixada:['ok','Baixada'], baixando:['vai','Baixando'], falhou:['erro','Falhou'], falta:['','Falta']};
 
-function mapa(mods){
-  let html = '';
-  for (const [nome, aulas] of mods)
-    html += `<div class="modulo" data-m="${esc(nome)}"><span>${esc(nome)}</span><div class="celulas">${
-      aulas.map(a => `<i class="c ${a.status}" title="${esc(a.titulo)}"></i>`).join('')}</div></div>`;
-  $('mapa').innerHTML = html;
-  for (const linha of $('mapa').querySelectorAll('.modulo')) linha.onclick = () => {
-    abertos.add(linha.dataset.m); lista(ultimo);
-    const alvo = [...$('lista').querySelectorAll('details')].find(d => d.dataset.m === linha.dataset.m);
-    if (alvo) alvo.scrollIntoView({behavior:'smooth', block:'start'});
-  };
-}
+function telaCurso(){
+  const ativo = vendo === est.pasta_curso;
+  const d = ativo ? {curso: est.curso, aulas: est.aulas, contagem: est.contagem} : outro;
+  if (!d) return;
+  const c = d.contagem, total = d.aulas.length, p = total ? Math.round(c.baixada / total * 100) : 0;
+  const rodando = ativo && est.rodando, completo = total > 0 && c.baixada === total;
+  $('cJanela').classList.toggle('ativa', ativo);
+  $('cAba').textContent = vendo;
+  $('cTitulo').textContent = nomeBonito(d.curso);
+  const vivas = d.aulas.filter(a => a.status === 'baixando');
+  $('cLcd').innerHTML = `<b>${tres(c.baixada)}</b><span class="apagado">/${total} aulas</span>` +
+    (rodando ? `<span>${est.velocidade ? fmtVel(est.velocidade) : 'começando'}</span>${est.eta_segundos ? `<span class="apagado">fim em ~${fmtTempo(est.eta_segundos)}</span>` : ''}` : `<span>${p}%</span>`) +
+    (vivas.length ? `<div class="letreiro"><span>baixando: ${esc(vivas.map(a => a.titulo).join('  +++  '))}</span></div>` : '');
+  $('cProgresso').className = 'progresso' + (rodando ? ' anda' : completo ? ' ok' : '');
+  $('cProgresso').style.setProperty('--p', p + '%');
 
-function lista(e){
-  const so = $('pendentes').checked;
-  let html = '';
-  for (const [nome, aulas] of porModulo(e.aulas)){
-    const feitas = aulas.filter(a => a.status === 'baixada').length;
-    const vis = so ? aulas.filter(a => a.status !== 'baixada') : aulas;
-    if (!vis.length) continue;
-    html += `<details data-m="${esc(nome)}" ${abertos.has(nome) ? 'open' : ''}><summary>${SETA}${esc(nome)}<span class="n">${feitas} de ${aulas.length}</span></summary>`;
-    for (const a of vis){
-      let info = '';
-      if (a.status === 'baixando') info = `${a.pct.toFixed(0)}%`;
-      else if (a.motivo) info = esc(a.motivo);
-      let acoes = '';
-      if (a.status === 'baixada') acoes += `<button class="acao" data-i="${a.i}" data-t="video" aria-label="Assistir ${esc(a.titulo)}" title="Assistir">${ABRIR.video}</button>`;
-      if (a.status !== 'falta') acoes += `<button class="acao" data-i="${a.i}" data-t="pasta" aria-label="Abrir a pasta de ${esc(a.titulo)}" title="Abrir a pasta">${ABRIR.pasta}</button>`;
-      html += `<div class="aula ${CLASSE[a.status]}" title="${{baixada:'Baixada',baixando:'Baixando',falhou:'Falhou',falta:'Falta'}[a.status]}">${ICONE[a.status]}<span>${esc(a.titulo)}</span><span class="info">${info}</span><span class="acoes">${acoes}</span></div>`;
-    }
-    html += '</details>';
+  let botoes = '';
+  if (ativo){
+    botoes = rodando ? '<span class="padrao"><button class="btn" id="bPausar">Pausar</button></span>'
+           : `<span class="padrao"><button class="btn" id="bRodar" ${completo || est.token_vencido ? 'disabled' : ''}>${c.baixada ? 'Continuar' : 'Começar'}</button></span>`;
+    if (c.falhou) botoes += `<button class="btn" id="bFalhas">Tentar ${c.falhou === 1 ? 'a falha' : `as ${c.falhou} falhas`} de novo</button>`;
+  } else if (!completo){
+    botoes = confirmar === vendo ? `<div class="confirma" role="status"><strong>Pausar o outro curso?</strong>
+      Baixar este curso pausa ${esc(nomeBonito(est.curso))}. Ele continua de onde parou depois.
+      <div class="botoes"><button class="btn" id="bNao">Deixar como está</button><span class="padrao"><button class="btn" id="bSim">Baixar este agora</button></span></div></div>`
+      : '<span class="padrao"><button class="btn" id="bBaixar">Baixar este</button></span>';
   }
-  $('lista').innerHTML = html || '<p class="vazio">Tudo baixado.</p>';
-  for (const d of $('lista').querySelectorAll('details'))
-    d.ontoggle = () => d.open ? abertos.add(d.dataset.m) : abertos.delete(d.dataset.m);
-  for (const b of $('lista').querySelectorAll('.acao'))
-    b.onclick = () => fetch('/abrir', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({indice: +b.dataset.i, tipo: b.dataset.t})});
+  $('cBotoes').innerHTML = botoes;
+  const on = (id, f) => { if ($(id)) $(id).onclick = f; };
+  on('bPausar', () => cmd('/pausar')); on('bRodar', () => cmd('/rodar')); on('bFalhas', () => cmd('/tentar_falhas'));
+  on('bBaixar', () => { if (est.rodando){ confirmar = vendo; telaCurso(); } else cmd('/baixar_curso', {pasta: vendo}); });
+  on('bNao', () => { confirmar = null; telaCurso(); }); on('bSim', () => { confirmar = null; cmd('/baixar_curso', {pasta: vendo}); });
+
+  tabela(d.aulas, ativo);
+  $('cTerminal').hidden = !ativo;
+  if (ativo) terminal(vivas);
 }
 
-function agora(e){
-  const vivas = e.aulas.filter(a => a.status === 'baixando');
-  $('agora').hidden = !vivas.length;
-  $('agoraLista').innerHTML = vivas.map(a => `<div class="item"><span class="t">${esc(a.titulo)}</span><span class="p">${a.pct.toFixed(0)}%</span><span class="m">${esc(a.modulo)}</span><div class="trilho"><i style="width:${a.pct}%"></i></div></div>`).join('');
+function tabela(aulas, ativo){
+  const so = $('pendentes').checked;
+  let html = '', n = 0;
+  for (const [nome, lista] of porModulo(aulas)){
+    n++;
+    const feitas = lista.filter(a => a.status === 'baixada').length;
+    const vis = so ? lista.filter(a => a.status !== 'baixada') : lista;
+    if (!vis.length) continue;
+    const st = lista.some(a => a.status === 'baixando') ? 'baixando' : lista.some(a => a.status === 'falhou') ? 'falhou'
+             : feitas === lista.length ? 'baixada' : 'falta';
+    const aberto = abertos.has(nome);
+    html += `<tr class="mod" data-m="${esc(nome)}" aria-expanded="${aberto}"><td>${aberto ? '▾' : '▸'} ${String(n).padStart(2, '0')} ${esc(nome)}</td><td class="num">${feitas}/${lista.length}</td><td><span class="selo ${SELO[st][0]}">${feitas === lista.length ? 'Completo' : SELO[st][1]}</span></td></tr>`;
+    if (!aberto) continue;
+    for (const a of vis){
+      let acoes = '';
+      if (ativo && a.status === 'baixada') acoes += `<button class="acao" data-i="${a.i}" data-t="video" aria-label="Assistir ${esc(a.titulo)}" title="Assistir">${ABRIR.video}</button>`;
+      if (ativo && a.status !== 'falta') acoes += `<button class="acao" data-i="${a.i}" data-t="pasta" aria-label="Abrir a pasta de ${esc(a.titulo)}" title="Abrir a pasta">${ABRIR.pasta}</button>`;
+      const info = a.status === 'baixando' ? ` ${Math.floor(a.pct || 0)}%` : '';
+      html += `<tr><td class="recuo">${esc(a.titulo)}${a.motivo ? `<br><span class="selo erro">${esc(a.motivo)}</span>` : ''}</td><td class="num">${acoes}</td><td><span class="selo ${SELO[a.status][0]}">${SELO[a.status][1]}${info}</span></td></tr>`;
+    }
+  }
+  $('tabela').innerHTML = html || '<tr><td colspan="3">Tudo baixado.</td></tr>';
+}
+$('tabela').onclick = e => {
+  const b = e.target.closest('.acao');
+  if (b){ post('/abrir', {indice: +b.dataset.i, tipo: b.dataset.t}).catch(x => aviso(x.message)); return; }
+  const tr = e.target.closest('tr.mod');
+  if (tr){ abertos.has(tr.dataset.m) ? abertos.delete(tr.dataset.m) : abertos.add(tr.dataset.m); telaCurso(); }
+};
+$('pendentes').onchange = () => telaCurso();
+
+const barra = p => '#'.repeat(Math.round(p / 5)) + '.'.repeat(20 - Math.round(p / 5));
+function terminal(vivas){
+  const modo = est.modo === 'turbo' ? '--turbo' : '--leve';
+  let html = `<div class="linha"><span class="prompt">voce@casa:~$</span> baixai ${est.rodando ? 'rodar ' + modo : 'status'}</div>`;
+  if (est.rodando){
+    html += `<div class="linha cinza">curso: ${esc(est.pasta_curso)}, ${est.modo === 'turbo' ? est.modos.turbo_aulas + ' aulas por vez' : '1 aula por vez, sem pesar no PC'}</div>`;
+    html += vivas.length ? vivas.map(a => `<div class="linha">${esc(a.titulo)}</div><div class="linha">[${barra(a.pct || 0)}] ${String(Math.floor(a.pct || 0)).padStart(3)}%</div>`).join('')
+                         : '<div class="linha cinza">pegando o link do próximo vídeo…</div>';
+  } else {
+    const c = est.contagem;
+    html += `<div class="linha cinza">pausado. ${c.baixada} baixadas, ${c.falta} faltam${c.falhou ? `, ${c.falhou} falharam` : ''}.</div>`;
+    for (const a of est.aulas.filter(a => a.status === 'falhou').slice(0, 4)) html += `<div class="linha erro">x ${esc(a.titulo)}: ${esc(a.motivo)}</div>`;
+  }
+  $('term').innerHTML = html + '<div class="linha"><span class="prompt">voce@casa:~$</span> <span class="cursor"></span></div>';
 }
 
-function mostrar(e){
-  ultimo = e;
-  const tem = !!e.curso, c = e.contagem || {baixada:0, baixando:0, falhou:0, falta:0};
-  const total = c.baixada + c.baixando + c.falhou + c.falta;
-  for (const id of ['mapa','legenda','controle','aulas']) $(id).hidden = !tem;
-  $('vazio').hidden = tem;
-  $('curso').textContent = e.curso ? nomeBonito(e.curso) : 'Bora baixar um curso';
-  $('login').textContent = e.token_valido_ate ? 'Login válido até ' + e.token_valido_ate : '';
-  $('aviso').innerHTML = e.token_vencido ? '<div class="aviso">O login da Hotmart venceu. Abra qualquer aula da Hotmart com a extensão ligada: o login novo chega sozinho e o download continua. O que já baixou continua salvo.</div>' : '';
-  let ritmo = '';
-  if (e.rodando && e.velocidade) ritmo = `<span class="ritmo">Baixando a <strong>${fmtVel(e.velocidade)}</strong>${e.eta_segundos ? `, termina em cerca de <strong>${fmtTempo(e.eta_segundos)}</strong>` : ''}</span>`;
-  $('resumo').innerHTML = tem ? `<b>${c.baixada}</b> de <b>${total}</b> aulas baixadas${ritmo}` : '';
-  for (const [id, k] of [['nBaixada','baixada'],['nBaixando','baixando'],['nFalhou','falhou'],['nFalta','falta']]) $(id).textContent = c[k];
-  $('rodar').disabled = !tem || e.rodando || e.token_vencido;
-  $('rodar').querySelector('span').textContent = e.rodando ? 'Rodando' : (c.baixada ? 'Continuar' : 'Rodar');
-  $('pausar').disabled = !e.rodando;
-  $('falhas').hidden = !c.falhou;
-  const turbo = e.modo === 'turbo';
-  document.body.classList.toggle('turbo', turbo);
+/* ---------- topo e ajustes ---------- */
+for (const s of [$('ini'), $('fim')]) for (let h = 0; h < 24; h++) s.add(new Option(h + 'h', h));
+for (let n = 1; n <= 6; n++) $('turboAulas').add(new Option(n, n));
+const modos = () => cmd('/modos', {turbo_aulas: +$('turboAulas').value, leve_kbps: +$('leveKbps').value});
+$('turboAulas').onchange = modos; $('leveKbps').onchange = modos;
+const auto = () => cmd('/auto', {ativo: $('autoAtivo').checked, inicio: +$('ini').value, fim: +$('fim').value});
+$('autoAtivo').onchange = auto; $('ini').onchange = auto; $('fim').onchange = auto;
+$('turbo').onclick = () => cmd('/turbo', {ligado: $('turbo').getAttribute('aria-pressed') !== 'true'});
+$('escolherPasta').onclick = async () => {
+  const b = $('escolherPasta'), antes = b.textContent;
+  b.disabled = true; b.textContent = 'Escolha na janela que abriu'; ocupado = true;
+  try {
+    const r = await post('/escolher_pasta');
+    if (r.pasta){ b.textContent = $('moverPasta').checked ? 'Movendo os arquivos…' : 'Trocando…';
+      await post('/pasta', {pasta: r.pasta, mover: $('moverPasta').checked}); aviso(''); }
+  } catch (e) { aviso(e.message); }
+  finally { b.disabled = false; b.textContent = antes; ocupado = false; atualizar(); }
+};
+$('logo').onclick = irInicio; $('irCursos').onclick = irInicio; $('voltar').onclick = irInicio;
+$('irAjustes').onclick = () => { irInicio(); setTimeout(() => $('ajustes').scrollIntoView({behavior:'smooth'}), 50); };
+
+function papel(p){ document.body.dataset.papel = p; $('papel').value = p; try { localStorage.setItem('baixai-papel', p); } catch {} }
+$('papel').onchange = e => papel(e.target.value);
+let salvo = null; try { salvo = localStorage.getItem('baixai-papel'); } catch {}
+papel(['aqua','y2k','ps2','colina'].includes(salvo) ? salvo : 'aqua');
+const hora = () => { $('relogio').textContent = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}); };
+setInterval(hora, 10000); hora();
+
+function topo(){
+  const turbo = est.modo === 'turbo', md = est.modos || {turbo_aulas: 3, leve_kbps: 1024};
+  $('turbo').setAttribute('aria-pressed', turbo);
+  $('turboTxt').textContent = turbo ? 'Turbo ligado' : 'Turbo desligado';
+  $('turbo').title = turbo ? `${md.turbo_aulas} aulas por vez, sem limite de banda` : `1 aula por vez, até ${fmtVel(md.leve_kbps * 1024).replace(',0', '')}, sem pesar no PC`;
   if (turboAntes === false && turbo){ document.body.classList.remove('acendeu'); void document.body.offsetWidth; document.body.classList.add('acendeu'); }
   turboAntes = turbo;
-  $('modoTitulo').textContent = turbo ? 'Turbo ligado' : 'Turbo desligado';
-  const md = e.modos || {turbo_aulas: 3, leve_kbps: 1024};
-  $('modoSub').textContent = turbo ? `${md.turbo_aulas} ${md.turbo_aulas > 1 ? 'aulas' : 'aula'} por vez, sem limite de banda`
-                                   : `1 aula por vez, até ${fmtVel(md.leve_kbps * 1024).replace(',0', '')}, sem pesar no PC`;
+  $('login').textContent = est.token_valido_ate ? 'login até ' + est.token_valido_ate.slice(0, 5) : '';
   if (!ocupado){
-    $('turbo').checked = turbo;
-    const a = e.turbo_auto || {};
+    const a = est.turbo_auto || {};
     $('autoAtivo').checked = !!a.ativo; $('ini').value = a.inicio ?? 0; $('fim').value = a.fim ?? 7;
-    const m = e.modos || {};
-    if (document.activeElement !== $('turboAulas')) $('turboAulas').value = m.turbo_aulas ?? 3;
-    if (document.activeElement !== $('leveKbps')) $('leveKbps').value = m.leve_kbps ?? 1024;
+    if (document.activeElement !== $('turboAulas')) $('turboAulas').value = md.turbo_aulas;
+    if (document.activeElement !== $('leveKbps')) $('leveKbps').value = md.leve_kbps;
   }
-  if (e.pasta) $('pastaAtual').textContent = e.pasta;
-  $('manual').textContent = e.turbo_manual_ate ? (e.turbo_manual_ate === 'sem prazo' ? '(sua escolha manual vale até você mudar)' : `(sua escolha manual vale até ${e.turbo_manual_ate})`) : '';
-  if (tem){ const mods = porModulo(e.aulas); mapa(mods); lista(e); agora(e); }
+  if (est.pasta) $('pastaAtual').textContent = est.pasta;
+  $('manual').textContent = est.turbo_manual_ate ? (est.turbo_manual_ate === 'sem prazo' ? 'Sua escolha manual do Turbo vale até você mudar.' : `Sua escolha manual do Turbo vale até ${est.turbo_manual_ate}.`) : '';
 }
 
-async function atualizar(){
-  try { mostrar(await (await fetch('/estado')).json()); }
-  catch { $('aviso').innerHTML = '<div class="aviso">O painel parou de responder. Abra de novo com: python painel.py</div>'; }
+function desenhar(){
+  if (!est) return;
+  topo();
+  if (vendo) telaCurso(); else vitrine();
 }
-atualizar(); setInterval(atualizar, 2000);
+
+let falhasSeguidas = 0;
+async function atualizar(){
+  try {
+    const [e, c] = await Promise.all([fetch('/estado').then(r => r.json()), fetch('/cursos').then(r => r.json())]);
+    est = e; cursos = c; falhasSeguidas = 0;
+    const atual = $('aviso').textContent;
+    if (est.token_vencido) aviso('O login da Hotmart venceu. Abra qualquer aula da Hotmart com a extensão ligada: o login novo chega sozinho e o download continua. O que já baixou continua salvo.');
+    else if (atual.startsWith('O login') || atual.startsWith('O painel parou')) aviso('');
+    if (vendo && vendo === est.pasta_curso) outro = null;
+    else if (vendo && !outro) carregarOutro();
+    desenhar();
+  } catch {
+    if (++falhasSeguidas >= 2) aviso('O painel parou de responder. Abra de novo com: python painel.py');
+  }
+}
+addEventListener('hashchange', rota);
+rota(); atualizar(); setInterval(atualizar, 2000);
 </script>
 </body>
 </html>

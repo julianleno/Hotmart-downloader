@@ -206,3 +206,26 @@ def test_desinstalar_apaga_atalho_novo_e_antigo(tmp_path, monkeypatch):
         (tmp_path / nome).write_bytes(b'x')
     painel.desinstalar()
     assert list(tmp_path.iterdir()) == []
+
+
+def test_pagina_nova():
+    from painel import PAGINA
+    assert '<title>Baixai</title>' in PAGINA and 'id="grade"' in PAGINA
+    for p in ('aqua', 'y2k', 'ps2', 'colina'):
+        assert f'data-p="{p}"' in PAGINA
+    for rota in ('/cursos', '/ver_curso', '/baixar_curso', '/estado', '/abrir', '/turbo', '/pasta'):
+        assert f"'{rota}'" in PAGINA
+
+
+def test_script_da_pagina_compila(tmp_path):
+    import re
+    import shutil
+    import subprocess
+    import pytest
+    from painel import PAGINA
+    if not shutil.which('node'):
+        pytest.skip('sem node')
+    js = tmp_path / 'pagina.js'
+    js.write_text('\n'.join(re.findall(r'<script>(.*?)</script>', PAGINA, re.S)), encoding='utf-8')
+    r = subprocess.run(['node', '--check', str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
