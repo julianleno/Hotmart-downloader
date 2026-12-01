@@ -148,10 +148,11 @@ class _Rodada:
         self.inicio, self.feitas = time.time(), 0
 
 
-def _reaproveitar_nome_antigo(pasta, titulo):
+def _reaproveitar_nome_antigo(pasta, titulo, completo=''):
     """
     A coleta antiga grudava lixo no título ("…Disponível até 04022027 às"). Se a aula de mesmo número
     no módulo já tem um vídeo inteiro com outro nome, renomeia para o nome novo em vez de baixar de novo.
+    Vale também para a pasta com o título inteiro (completo), de antes do título longo ser cortado.
     """
     modulo, nome = os.path.split(pasta)
     prefixo = nome.split('_', 1)[0] + '_'
@@ -161,7 +162,8 @@ def _reaproveitar_nome_antigo(pasta, titulo):
         velha = os.path.join(modulo, outra)
         # Só a mesma aula: mesmo número e o nome antigo começa com o nome novo (o lixo vinha no fim)
         resto = outra[len(prefixo + titulo):]
-        if outra == nome or not outra.startswith(prefixo + titulo) or 'Dispon' not in resto or not os.path.isdir(velha):
+        mesma = 'Dispon' in resto or (completo != titulo and outra == prefixo + completo)
+        if outra == nome or not outra.startswith(prefixo + titulo) or not mesma or not os.path.isdir(velha):
             continue
         videos = [f for f in os.listdir(velha) if f.endswith('.mp4') and not f.endswith('.parcial.mp4')
                   and os.path.getsize(os.path.join(velha, f)) > 10240]
@@ -349,7 +351,7 @@ class Motor:
                 pasta, titulo = pasta_da_aula(base, mod, mi, lesson, li)
                 video = _tem_video(lesson)
                 if video and not aula_baixada(pasta, titulo):
-                    _reaproveitar_nome_antigo(pasta, titulo)
+                    _reaproveitar_nome_antigo(pasta, titulo, sanitize_filename(lesson.get('title', '')))
                 pronta = aula_baixada(pasta, titulo) if video else os.path.isdir(pasta)
                 aulas.append({'modulo': mod.get('name', f'Módulo {mi}'), 'titulo': titulo, 'pasta': pasta,
                               'lesson': lesson, 'video': video, 'pct': 0.0, 'motivo': '',

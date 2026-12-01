@@ -45,6 +45,7 @@ def sanitize_filename(name):
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1F]', '', cleaned)
     cleaned = re.sub(r'\s+', ' ', cleaned).strip()
     cleaned = re.sub(r'^[-–—:]+', '', cleaned).strip()
+    cleaned = cleaned.rstrip('. ')  # o Windows corta ponto no fim da pasta e o caminho para de existir
     return cleaned if cleaned else "aula"
 
 
@@ -535,7 +536,8 @@ def baixar_arquivo_direto(url, output_path, base_folder=".", session=None):
                     for chunk in r.iter_content(chunk_size=8192):
                         if chunk:
                             f.write(chunk)
-                esperado = int(r.headers.get('Content-Length') or 0)
+                # Com gzip o Content-Length é do comprimido e o requests entrega descomprimido
+                esperado = 0 if r.headers.get('Content-Encoding') else int(r.headers.get('Content-Length') or 0)
                 if esperado and os.path.getsize(parcial) != esperado:
                     raise IOError(f'veio {os.path.getsize(parcial)} de {esperado} bytes')
                 os.replace(parcial, final_output_path)
@@ -614,37 +616,6 @@ def baixar_materiais_da_aula(lesson_folder_path, lesson, session, base_folder=".
     return baixou_algo
 
 
-def processar_aula_por_hash(session, hash_aula, folder_aula, base_folder, headers):
-    try:
-        r = session.get(f'https://api-club.hotmart.com/hot-club-api/rest/v3/page/{hash_aula}', headers=headers, timeout=20)
-        if r.status_code != 200:
-            return False
-
-        aula_data = r.json()
-
-        # 1. Salva descrição da aula em .txt e .html
-        content = aula_data.get('content', '')
-        if content:
-            salvar_descricao(folder_aula, content)
-
-        # 2. Baixa todos os materiais e anexos da aula
-        baixar_materiais_da_aula(folder_aula, aula_data, session, base_folder)
-
-        # 3. Baixa vídeos nativos da API (se houver)
-        medias = aula_data.get('mediasSrc', [])
-        for idx, media in enumerate(medias, 1):
-            media_code = media.get('mediaCode')
-            if media_code:
-                m3u8_url = f"https://contentplayer.hotmart.com/video/{media_code}/hls/master.m3u8"
-                video_file = os.path.join(folder_aula, f"video_{idx}.mp4")
-                download_video_ffmpeg(m3u8_url, video_file, base_folder)
-
-        return True
-    except Exception as e:
-        loga(base_folder, "WARN", f"Erro processar aula {hash_aula}: {e}")
-        return False
-
-
 def sessao_hotmart(data):
     """requests.Session com o login do curso (token, club) nos headers."""
     token, subdomain = data.get('token', ''), data.get('subdomain', '')
@@ -659,11 +630,15 @@ def sessao_hotmart(data):
     return session
 
 
+TITULO_MAX = 60
+
+
 def pasta_da_aula(base_folder, mod, m_idx, lesson, l_idx):
     """(pasta da aula, título sanitizado) no formato 01_MODULO/02_AULA. Não cria pastas."""
     mod_name = sanitize_filename(mod.get('name', f"Modulo_{m_idx}"))
     mod_name = re.sub(r'^\d{1,2}[_ -]+', '', mod_name).strip() if re.match(r'^\d{1,2}[_ -]', mod_name) else mod_name
-    l_title = sanitize_filename(lesson.get('title', f"Aula_{l_idx}"))
+    # Título cortado: pasta + arquivo repetem o título e passariam dos 260 caracteres do Windows
+    l_title = sanitize_filename(lesson.get('title', f"Aula_{l_idx}"))[:TITULO_MAX].rstrip('. ') or 'aula'
     pasta = os.path.join(base_folder, f"{mod.get('order', m_idx):02d}_{mod_name}", f"{lesson.get('order', l_idx):02d}_{l_title}")
     return pasta, l_title
 
@@ -712,6 +687,11 @@ def executar_download_do_curso(data):
             l_m3u8 = lesson.get('m3u8Url', '')
             l_desc = lesson.get('description', '')
             os.makedirs(lesson_folder_path, exist_ok=True)
+            product_match = re.search(r'/products/(\d+)/', lesson.get('url', ''))
+            if l_hash and product_match:
+                l_desc = l_desc or descricao_pela_api(session, product_match.group(1), l_hash)
+                anexos = anexos_pela_api(session, product_match.group(1), l_hash)
+                lesson = {**lesson, 'attachments': anexos or lesson.get('attachments') or []}
 
             print(f"  🎬 [{current_lesson_num}/{total_lessons}] {l_title}")
 
@@ -722,13 +702,8 @@ def executar_download_do_curso(data):
             # 2. Baixa todos os materiais, anexos, PDFs e Google Drive da aula
             tem_material = baixar_materiais_da_aula(lesson_folder_path, lesson, session, base_folder)
 
-            # 3. Se tiver hash da API, busca anexos e mídias extras adicionais
-            if l_hash:
-                processar_aula_por_hash(session, l_hash, lesson_folder_path, base_folder, session.headers)
-
-            # 4. Troca o link capturado (vence em ~8 min) por um recém-assinado
-            # ponytail: aula com 2+ vídeos baixa só o primeiro; tratar quando aparecer um curso assim
-            product_match = re.search(r'/products/(\d+)/', lesson.get('url', ''))
+            # 3. Troca o link capturado (vence em ~8 min) por um recém-assinado
+            # ponytail: aula com 2+ vídeos baixa só o primeiro no terminal; o painel baixa todos
 
             def renovar_link(atual):
                 if l_hash and product_match:
@@ -739,7 +714,7 @@ def executar_download_do_curso(data):
 
             l_m3u8 = renovar_link(l_m3u8)
 
-            # 5. Download do vídeo com barra de porcentagem em tempo real
+            # 4. Download do vídeo com barra de porcentagem em tempo real
             if l_m3u8:
                 video_out = os.path.join(lesson_folder_path, f"{l_title}.mp4")
                 ok, size_mb, msg = download_video_ffmpeg(l_m3u8, video_out, base_folder)

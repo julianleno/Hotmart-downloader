@@ -429,3 +429,63 @@ def test_trocas_de_modo_seguidas_nao_baixam_a_mesma_aula_duas_vezes(tmp_path, mo
     liberar.set()
     assert esperar(lambda: not m.estado()['rodando'], 15)
     assert dobrou == [] and m.estado()['contagem']['baixada'] == 3
+
+
+def test_reaproveita_pasta_com_titulo_longo_inteiro(tmp_path, monkeypatch):
+    # Antes o título longo não era cortado: a aula já baixada com o nome inteiro não baixa de novo
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    c = curso()
+    longo = 'Como precificar ' + 'x' * 70
+    c['modules'][0]['lessons'][1]['title'] = longo
+    m.carregar_curso(c)
+    velha = os.path.join(os.path.dirname(m.aulas[1]['pasta']), '02_' + longo)
+    os.makedirs(velha, exist_ok=True); grava(os.path.join(velha, longo + '.mp4'))
+    m.carregar_curso(c)
+    a = m.aulas[1]
+    assert a['status'] == 'baixada' and not os.path.exists(velha)
+    assert os.path.isfile(os.path.join(a['pasta'], a['titulo'] + '.mp4'))
+
+
+YTDLP_FALSO = r'''
+import sys
+saida, jeito = sys.argv[1], sys.argv[2]
+if jeito == 'ok':
+    print('[download]  50.0% of 10MiB at 2.00MiB/s', flush=True)
+    open(saida, 'wb').write(b'x' * 20000)
+    print('[download] 100.0% of 10MiB at 2.00MiB/s', flush=True)
+elif jeito == '403':
+    print('ERROR: unable to download: HTTP Error 403: Forbidden'); sys.exit(1)
+else:
+    print('ERROR: falhou em https://cdn/segredo?token=abc'); sys.exit(1)
+'''
+
+
+def ytdlp_falso(tmp_path, monkeypatch, jeito):
+    monkeypatch.setattr(painel_motor, 'comando_ytdlp', lambda url, saida, *a: [sys.executable, '-c', YTDLP_FALSO, saida, jeito])
+    m = Motor(raiz=str(tmp_path), config_path=str(tmp_path / 'cfg.json'), relogio_segundos=None)
+    m._local.rodada = painel_motor._Rodada(None, 1)
+    return m
+
+
+def test_ytdlp_de_verdade_baixa_e_mostra_progresso(tmp_path, monkeypatch):
+    m = ytdlp_falso(tmp_path, monkeypatch, 'ok')
+    progresso = []
+    saida = str(tmp_path / 'Aula.mp4')
+    assert m._baixar_ytdlp('https://m3u8', saida, 'leve', lambda pct, vel: progresso.append((pct, vel))) == (True, 'OK')
+    assert progresso == [(50.0, 2 * 1024 ** 2), (100.0, 2 * 1024 ** 2)]
+    assert not m._processos  # processo saiu da lista que o pausar mata
+
+
+def test_ytdlp_erros_viram_motivo_sem_link(tmp_path, monkeypatch):
+    m = ytdlp_falso(tmp_path, monkeypatch, '403')
+    assert m._baixar_ytdlp('u', str(tmp_path / 'A.mp4'), 'turbo', lambda *a: None) == (False, '403 (link recusado)')
+    m = ytdlp_falso(tmp_path, monkeypatch, 'erro')
+    ok, motivo = m._baixar_ytdlp('u', str(tmp_path / 'A.mp4'), 'turbo', lambda *a: None)
+    assert not ok and 'segredo' not in motivo and '<link>' in motivo
+
+
+def test_ytdlp_nao_comeca_se_ja_pausou(tmp_path, monkeypatch):
+    m = ytdlp_falso(tmp_path, monkeypatch, 'ok')
+    m._local.rodada.parar.set()
+    assert m._baixar_ytdlp('u', str(tmp_path / 'A.mp4'), 'leve', lambda *a: None) == (False, 'pausado')
+    assert not (tmp_path / 'A.mp4').exists()

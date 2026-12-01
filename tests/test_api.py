@@ -96,3 +96,31 @@ def test_anexo_cortado_nao_fica_como_baixado(tmp_path, monkeypatch):
     destino = tmp_path / 'Guia.pdf'
     assert not hotmark.baixar_arquivo_direto('https://cdn/Guia.pdf', str(destino), str(tmp_path))
     assert not destino.exists()
+
+
+def test_anexo_comprimido_nao_passa_por_cortado(tmp_path, monkeypatch):
+    class R:  # Content-Length é do gzip; o requests entrega descomprimido
+        status_code, headers = 200, {'Content-Type': 'text/csv', 'Content-Length': '100', 'Content-Encoding': 'gzip'}
+
+        def iter_content(self, chunk_size):
+            yield b'x' * 5000
+    monkeypatch.setattr(hotmark.requests, 'get', lambda *a, **k: R())
+    destino = tmp_path / 'lista.csv'
+    assert hotmark.baixar_arquivo_direto('https://cdn/lista.csv', str(destino), str(tmp_path))
+    assert destino.stat().st_size == 5000
+
+
+def test_modo_terminal_pega_descricao_e_anexos_pela_api(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    anexos = [{'fileName': 'Guia.pdf', 'url': 'https://cdn/Guia.pdf'}]
+    monkeypatch.setattr(hotmark, 'descricao_pela_api', lambda s, p, h: '<p>Oi</p>')
+    monkeypatch.setattr(hotmark, 'anexos_pela_api', lambda s, p, h: anexos)
+    monkeypatch.setattr(hotmark, 'links_video_novos', lambda s, p, h: [])
+    monkeypatch.setattr(hotmark.time, 'sleep', lambda s: None)
+    monkeypatch.setattr(hotmark.requests.Session, 'get', lambda *a, **k: (_ for _ in ()).throw(OSError('sem rede')))
+    vistos = []
+    monkeypatch.setattr(hotmark, 'baixar_materiais_da_aula', lambda pasta, lesson, s, b: vistos.append(lesson.get('attachments')))
+    hotmark.executar_download_do_curso({'courseName': 'C', 'modules': [{'name': 'M', 'lessons': [
+        {'title': 'A', 'hash': 'h', 'url': 'https://hotmart.com/club/x/products/1/content/h'}]}]})
+    assert vistos == [anexos]
+    assert (tmp_path / 'Cursos' / 'C' / '01_M' / '01_A' / 'descricao.txt').read_text(encoding='utf-8') == 'Oi'

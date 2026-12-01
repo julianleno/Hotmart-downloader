@@ -106,7 +106,7 @@ No popup, em **Coleta pela página**, use **Salvar curso.json** e rode:
 python hotmark.py "caminho/para/curso.json"
 ```
 
-Baixa um vídeo por vez com o FFmpeg, mostrando o progresso no terminal, e pula o que já existe.
+Baixa um vídeo por vez com o FFmpeg, mostrando o progresso no terminal, e pula o que já existe. Quando a aula tem mais de um vídeo, o terminal baixa só o primeiro; o painel baixa todos.
 
 ---
 
@@ -127,6 +127,8 @@ Cursos/
     │   └── 02_Segunda Aula/
     └── 02_Segundo Modulo/
 ```
+
+Títulos com mais de 60 caracteres são cortados no nome da pasta e do vídeo, para o caminho caber no limite de 260 caracteres do Windows.
 
 ---
 

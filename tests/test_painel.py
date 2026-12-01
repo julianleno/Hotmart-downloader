@@ -93,3 +93,81 @@ def test_content_length_negativo():
     c.endheaders()
     assert c.getresponse().status == 400 and motor.chamadas == []
     srv.shutdown()
+
+
+def test_preflight_so_para_extensao():
+    import http.client
+    motor, srv, porta = servidor()
+    for origin, esperado in (('chrome-extension://abc', 204), ('https://site.com', 403)):
+        c = http.client.HTTPConnection('127.0.0.1', porta, timeout=3)
+        c.request('OPTIONS', '/curso', headers={'Origin': origin})
+        r = c.getresponse()
+        assert r.status == esperado
+        assert (r.getheader('Access-Control-Allow-Origin') == origin) == (esperado == 204)
+    srv.shutdown()
+
+
+def test_pedidos_estranhos():
+    import http.client
+    motor, srv, porta = servidor()
+    ext = 'chrome-extension://abc'
+    assert pedir(porta, '/nada')[0] == 404
+    assert pedir(porta, '/nada', ext, b'{}')[0] == 404
+    assert pedir(porta, '/rodar', ext, b'{nao e json')[0] == 400
+    c = http.client.HTTPConnection('127.0.0.1', porta, timeout=3)
+    c.request('GET', '/estado', headers={'Host': 'site-malicioso.com'})  # DNS rebinding
+    assert c.getresponse().status == 403
+    c = http.client.HTTPConnection('127.0.0.1', porta, timeout=3)
+    c.putrequest('POST', '/curso')
+    c.putheader('Origin', ext)
+    c.putheader('Content-Length', str(30 * 1024 * 1024))
+    c.endheaders()
+    assert c.getresponse().status == 413
+    assert motor.chamadas == []
+    srv.shutdown()
+
+
+def test_acoes_chegam_no_motor_com_os_valores():
+    motor, srv, porta = servidor()
+    ext = 'chrome-extension://abc'
+    pedir(porta, '/auto', ext, b'{"ativo": false, "inicio": 22, "fim": 6}')
+    pedir(porta, '/modos', ext, b'{"turbo_aulas": 4, "leve_kbps": 512}')
+    pedir(porta, '/abrir', ext, b'{"indice": 3, "tipo": "video"}')
+    pedir(porta, '/pasta', ext, b'{"pasta": "D:/Cursos", "mover": false}')
+    pedir(porta, '/login', ext, b'{"token": "t"}')
+    assert motor.chamadas == [('definir_auto', (False, 22, 6)), ('definir_modos', (4, 512)),
+                              ('abrir', (3, 'video')), ('definir_pasta', ('D:/Cursos', False)),
+                              ('atualizar_login', ('t',))]
+    srv.shutdown()
+
+
+def test_ponta_a_ponta_com_motor_de_verdade(tmp_path, monkeypatch):
+    import time
+    import painel_motor
+    from painel_motor import Motor
+    monkeypatch.setattr(painel_motor, 'links_video_novos', lambda s, p, h: [f'https://novo/{h}.m3u8'])
+    monkeypatch.setattr(painel_motor, 'anexos_pela_api', lambda *a: [])
+    monkeypatch.setattr(painel_motor, 'descricao_pela_api', lambda *a: '<p>Descrição</p>')
+    monkeypatch.setattr(painel_motor, 'baixar_materiais_da_aula', lambda *a: False)
+
+    def baixar(url, saida, modo, progresso):
+        progresso(50.0)
+        with open(saida, 'wb') as f:
+            f.write(b'x' * 20000)
+        return True, 'OK'
+    motor = Motor(raiz=str(tmp_path / 'Cursos'), baixar_video=baixar, config_path=str(tmp_path / 'cfg.json'),
+                  relogio_segundos=None)
+    srv = criar_servidor(motor, 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    porta, ext = srv.server_address[1], 'chrome-extension://abc'
+    curso = {'courseName': 'Curso E2E', 'token': '', 'modules': [{'name': 'Mod', 'lessons': [
+        {'title': f'Aula {i}', 'hash': f'h{i}', 'url': 'https://hotmart.com/club/x/products/9/content/h'} for i in range(3)]}]}
+    assert pedir(porta, '/curso', ext, json.dumps(curso).encode())[0] == 200
+    assert pedir(porta, '/rodar', f'http://127.0.0.1:{porta}', b'{}')[0] == 200
+    fim = time.time() + 5
+    while time.time() < fim and json.loads(pedir(porta, '/estado')[1])['contagem']['baixada'] < 3:
+        time.sleep(0.05)
+    estado = json.loads(pedir(porta, '/estado')[1])
+    assert estado['contagem'] == {'baixada': 3, 'baixando': 0, 'falhou': 0, 'falta': 0}
+    assert (tmp_path / 'Cursos' / 'Curso E2E' / '01_Mod' / '02_Aula 1' / 'descricao.txt').read_text(encoding='utf-8') == 'Descrição'
+    srv.shutdown()
