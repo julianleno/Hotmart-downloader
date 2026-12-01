@@ -152,6 +152,9 @@ h2{font:700 22px/1.15 var(--titulo);margin:0;overflow-wrap:anywhere}
 .leiame ol{margin:0;padding-left:22px;display:grid;gap:4px;font-size:14px}
 .psiu{margin:4px 0 0;padding-top:10px;border-top:1px dashed var(--escuro);font-size:13.5px;color:var(--apagado)}
 .psiu b{color:var(--texto)}
+.psiu a{color:var(--azul);font-weight:600}
+.menu a.item{color:inherit;text-decoration:none}
+.menu .estrela{color:#B88A00;font-weight:600}
 .segredos{margin:0;padding-left:18px;display:grid;gap:3px;font-size:13.5px}
 .segredos code{font:16px/1 var(--crt);color:var(--texto)}
 
@@ -327,6 +330,7 @@ body.arcade .fundo{filter:saturate(1.6) hue-rotate(-25deg) contrast(1.15)}
   </button>
   <button class="item" id="irCursos">Cursos</button>
   <button class="item" id="irAjustes">Ajustes</button>
+  <a class="item estrela" href="https://github.com/julianleno/baixai" target="_blank" rel="noopener">★ Dar estrela no GitHub</a>
   <div class="direita">
     <label class="papel">Papel de parede <select id="papel">
       <option value="aqua">Aqua</option><option value="y2k">Y2K</option><option value="ps2">PS2</option><option value="colina">Colina</option>
@@ -490,7 +494,8 @@ function vitrine(){
   }
   html += JANELA('LEIA-ME', `<h2>${cursos.length ? 'Adicionar outro curso' : 'Adicionar um curso'}</h2><ol>
     <li>Abra uma aula do curso na Hotmart.</li><li>Clique na extensão <b>Baixai</b>.</li><li>Clique em <b>Enviar curso para o painel</b>.</li></ol>
-    <p class="psiu"><b>Psiu:</b> esta página tem 5 segredos. ${esc(DICA)}</p>`, 'leiame');
+    <p class="psiu"><b>Psiu:</b> esta página tem 5 segredos. ${esc(DICA)}</p>
+    <p class="psiu"><b>Curtiu?</b> <a href="https://github.com/julianleno/baixai" target="_blank" rel="noopener">Dê uma estrela no GitHub</a>. É de graça e ajuda mais gente a achar o Baixai.</p>`, 'leiame');
   $('grade').innerHTML = html;
 }
 $('grade').onclick = e => {
