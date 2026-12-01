@@ -1,120 +1,148 @@
-# 🎓 Hotmart Course Downloader (Ultra 2026)
+# 🎓 Hotmart Course Downloader
 
-Baixador completo e automatizado de cursos da **Hotmart Club** com integração de **Extensão de Navegador** + **Script Python FFMPEG** de alta performance.
+> **Projeto para fins educacionais.** Serve para estudar automação de navegador, streaming HLS e
+> downloads paralelos. Use apenas em cursos que você comprou e tem acesso legítimo, e respeite os
+> termos de uso da Hotmart e os direitos dos autores. Não redistribua o conteúdo baixado.
+
+Baixa um curso da **Hotmart Club** para o seu computador: vídeos, descrições e materiais, organizados
+em pastas por módulo e aula. Funciona em duas partes:
+
+1. Uma **extensão de navegador** que cataloga o curso (módulos, aulas, vídeos, materiais).
+2. Um **painel no navegador** (ou o script de terminal) que faz o download.
+
+Fork de [markssants/Baixador-de-Curso-Hotmart](https://github.com/markssants/Baixador-de-Curso-Hotmart).
 
 ---
 
-## ⚡ Recursos Principais
+## ⚡ O que ele faz
 
-- 🚀 **Extensão com Auto-Piloto:** Cataloga todos os módulos, aulas, descrições e fluxos de vídeo (`.m3u8`) sem necessidade de copiar links manualmente.
-- 📊 **Progresso em Tempo Real:** Barra de download interativa no terminal mostrando `%`, `MB baixados`, `tempo decorrido / total` e `velocidade (ex: 7.2x)`.
-- 📝 **Descrições em `.txt` Formatadas:** Converte automaticamente o texto da aula da Hotmart em arquivos `descricao.txt` com tópicos (`•`), parágrafos e links limpos.
-- ☑️ **Filtro de Módulos (Checkboxes):** Selecione ou desmarque módulos diretamente na extensão para ignorar o que não quiser baixar.
-- 📁 **Organização Impecável:** Cria pastas com os **nomes reais dos módulos e aulas** sem caracteres inválidos ou números colados.
-- 📎 **Download de Materiais e Anexos:** Baixa PDFs, anexos embutidos e arquivos compartilhados no Google Drive.
-- 📋 **Relatório Final de Auditoria:** Resumo pós-download listando todas as aulas concluídas e detalhando o motivo exato de qualquer eventual falha.
-- ⏭️ **Download Inteligente (Resume):** Pula automaticamente aulas e vídeos já baixados anteriormente.
+- **Painel no navegador** com Rodar, Pausar e Continuar: você para hoje e continua amanhã do ponto onde parou, inclusive no meio de um vídeo.
+- **Download em pedaços paralelos** (estilo IDM) com o [yt-dlp](https://github.com/yt-dlp/yt-dlp). Teste real: 13,8 MB/s com 8 pedaços contra 2,8 MB/s com 1; um vídeo de 1 hora em 11 segundos.
+- **Modo Turbo e modo Leve:**
+
+  | Modo | Aulas ao mesmo tempo | Pedaços por vídeo | Limite de banda | Prioridade no Windows |
+  |---|---|---|---|---|
+  | Turbo | 3 | 8 | sem limite | normal |
+  | Leve | 1 | 2 | ~1 MB/s | abaixo do normal |
+
+  O Turbo liga sozinho de madrugada (padrão: 0h às 7h, ajustável) e você liga ou desliga na hora pelo interruptor.
+- **Link novo para cada vídeo:** os links de vídeo da Hotmart vencem em ~8 minutos; o download pede um link recém-assinado antes de cada vídeo.
+- **Descrições** em `descricao.txt` e **materiais**: anexos, PDFs, Google Drive e Google Docs/Planilhas/Apresentações públicos (exportados como PDF/XLSX).
+- **Pula o que já baixou:** só conta como baixado o vídeo inteiro; download interrompido continua de onde parou.
 
 ---
 
 ## 🛠️ Requisitos
 
-1. **Python 3.8+**
-2. **FFMPEG** instalado no sistema:
-   - **macOS:** `brew install ffmpeg`
-   - **Linux (Ubuntu/Debian):** `sudo apt update && sudo apt install ffmpeg`
-   - **Windows:** Instale via `winget install Gyan.FFmpeg` ou baixe em [ffmpeg.org](https://ffmpeg.org/download.html).
+- **Python 3.10+**
+- **FFmpeg** no PATH (`ffmpeg -version` deve funcionar)
+  - Windows: `winget install Gyan.FFmpeg`
+  - macOS: `brew install ffmpeg`
+  - Linux: `sudo apt install ffmpeg`
+- **Navegador Chromium** (Chrome, Edge, Brave, Vivaldi, Opera)
 
----
-
-## 🚀 Passo a Passo de Instalação e Uso
-
-### 1. Instale as Dependências do Python
-No terminal, dentro da pasta do projeto, execute:
 ```bash
 pip install -r requirements.txt
 ```
 
 ---
 
-### 2. Instale a Extensão no Navegador (Chrome, Vivaldi, Brave, Edge, Opera)
+## 🚀 Como usar
 
-1. Abra seu navegador e acesse a página de extensões:
-   - No Chrome: `chrome://extensions/`
-   - No Vivaldi: `vivaldi://extensions/`
-   - No Brave: `brave://extensions/`
-   - No Edge: `edge://extensions/`
-2. Ative a chave **"Modo do desenvolvedor"** (no canto superior direito).
-3. Clique em **"Carregar sem compactação"** (ou *"Load unpacked"*).
-4. Selecione a pasta **`extensao_hotmart`** deste projeto.
+### 1. Instale a extensão
 
----
+1. Abra a página de extensões do navegador (`chrome://extensions/`, `edge://extensions/`, `vivaldi://extensions/`…).
+2. Ligue o **Modo do desenvolvedor**.
+3. Clique em **Carregar sem compactação** e escolha a pasta `extensao_hotmart`.
 
-### 3. Catalogando o Curso na Hotmart
-
-1. Acesse o curso desejado na Hotmart (ex: `https://hotmart.com/pt-BR/club/...`).
-2. Abra o popup da extensão e siga os 3 passos:
-   - **Passo 1:** Clique em **`🔍 1. Escanear Grade`** *(a extensão catalogará todos os módulos e aulas com os nomes reais)*.
-   - *(Opcional)* **Desmarque a caixinha `[ ]`** de qualquer módulo que você deseje ignorar.
-   - **Passo 2:** Clique em **`🤖 2. Coletar Vídeos (Auto)`** *(o robô passará pelas aulas capturando os fluxos de vídeo e as descrições)*.
-   - **Passo 3:** Clique em **`💾 3. SALVAR CURSO.JSON`** *(salve o arquivo `curso.json` diretamente na pasta do projeto)*.
-
----
-
-### 4. Executando o Download no Terminal
-
-Com o arquivo `curso.json` na pasta do projeto, execute:
+### 2. Ligue o painel (uma vez só)
 
 ```bash
-python3 hotmark.py
+python painel.py --instalar
 ```
 
-O script iniciará o download em lote automaticamente:
+O painel passa a ligar escondido junto com o Windows, em `http://127.0.0.1:8765`. Parado, não gasta
+nada perceptível. Para desfazer: `python painel.py --desinstalar`. Para abrir só agora, sem instalar:
+`python painel.py`.
 
-```text
-=================================================================
-   🚀 INICIANDO DOWNLOAD COMPLETO DO CURSO EM LOTE
-   Curso: Nome_do_Curso
-   Módulos: 5 | Total de Aulas: 28
-=================================================================
+> O `--instalar` usa a pasta Inicializar do Windows. Em macOS/Linux, rode `python painel.py` quando for usar.
 
-📁 [1/5] MÓDULO: Fundamentos do OSINT (4 aulas)
-  🎬 [1/28] IMPORTANTE! 🚨
-      [DESCRIÇÃO] ✓ Salva: descricao.txt
-      ⏳ Progresso: [████████████████████] 100% | 45.2 MB | 08:30 / 08:30 (6.8x)
-      [SUCESSO] ✓ Vídeo salvo: IMPORTANTE! 🚨.mp4 (45.2 MB) [100%]
-```
+### 3. Colete o curso
+
+1. Abra o curso na Hotmart.
+2. No popup da extensão:
+   - **🔍 1. Escanear Grade** — cataloga módulos e aulas. Desmarque os módulos que não quiser.
+   - **🤖 2. Coletar Vídeos (Auto)** — o robô passa pelas aulas coletando vídeos, descrições e materiais. Deixe a aba aberta até terminar.
+   - **📤 Enviar para o painel** — manda o curso direto para o painel.
+   - **🖥️ Abrir painel** — abre o painel numa aba.
+
+### 4. Baixe pelo painel
+
+- **Rodar / Continuar:** começa ou continua de onde parou.
+- **Pausar:** para na hora; o vídeo em andamento continua do mesmo ponto quando você rodar de novo.
+- **Interruptor Turbo:** liga ou desliga o modo Turbo. A escolha manual vale até a próxima virada do horário automático.
+- **Ligar Turbo sozinho das __h às __h:** horário automático do Turbo.
+- **Tentar falhas de novo:** aparece quando alguma aula falhou; o motivo fica ao lado da aula.
+- **Login válido até …:** o login coletado pela extensão vence depois de alguns dias. Quando vencer, o painel para e avisa; colete o curso de novo e clique em **Enviar para o painel**. O que já baixou continua lá.
 
 ---
 
-## 📂 Estrutura de Pastas Gerada
+## 💻 Modo terminal (alternativo)
+
+No popup, use **💾 3. SALVAR CURSO.JSON** e rode:
+
+```bash
+python hotmark.py "caminho/para/curso.json"
+```
+
+Baixa um vídeo por vez com o FFmpeg, mostrando o progresso no terminal, e pula o que já existe.
+
+---
+
+## 📂 Pastas geradas
 
 ```text
 Cursos/
 └── Nome_do_Curso/
-    ├── 01_Fundamentos_do_OSINT/
-    │   ├── 01_Boas_Vindas/
-    │   │   ├── Boas_Vindas.mp4
+    ├── curso.json                 ← curso enviado ao painel (contém seu login: não compartilhe)
+    ├── log.txt
+    ├── 01_Primeiro Modulo/
+    │   ├── 01_Boas Vindas/
+    │   │   ├── Boas Vindas.mp4
     │   │   ├── descricao.txt
     │   │   └── Materiais/
     │   │       └── apostila.pdf
-    │   └── 02_Instalacao_das_Ferramentas/
-    │       ├── Instalacao_das_Ferramentas.mp4
-    │       └── descricao.txt
-    └── 02_Operacoes_Avancadas/
-        └── ...
+    │   └── 02_Segunda Aula/
+    └── 02_Segundo Modulo/
 ```
 
 ---
 
-## ❓ Perguntas Frequentes & Solução de Problemas
+## 🧪 Testes
 
-### 1. Erro 403 Forbidden no FFMPEG?
-* Os tokens de vídeo da CDN da Hotmart expiram após algum tempo. Caso ocorra erro 403, basta abrir a extensão, clicar em **"Limpar Dados"**, escanear novamente e gerar um novo `curso.json`. O script baixará apenas as aulas restantes.
-
-### 2. O comando FFMPEG não é reconhecido?
-* Verifique se o FFMPEG está instalado executando `ffmpeg -version` no terminal. Se não estiver, instale conforme a seção de requisitos.
+```bash
+python -m pytest tests -q
+```
 
 ---
 
-Projeto desenvolvido para fins educacionais e de estudo. Utilize com responsabilidade e apenas para conteúdos dos quais possua acesso legítimo.
+## ❓ Problemas comuns
+
+**Aula com "403 (link recusado)".** O link do vídeo venceu ou o login venceu. Clique em **Tentar falhas de novo**; se o painel disser que o login venceu, colete o curso de novo pela extensão.
+
+**"Painel desligado" na extensão.** Rode `python painel.py --instalar` (ou `python painel.py`).
+
+**`ffmpeg` não reconhecido.** Instale o FFmpeg e confira com `ffmpeg -version`.
+
+### Limitações conhecidas
+
+- Anexos hospedados na própria Hotmart que exigem o login da página podem não baixar (a API recusa o login coletado com 403).
+- Pastas do Google Drive na descrição não são baixadas; arquivos privados do Google Docs são pulados.
+- Aula com mais de um vídeo: só o primeiro é baixado.
+
+---
+
+## 🔒 Segurança
+
+- O painel só escuta em `127.0.0.1` e só aceita comandos da própria página e da extensão; outros sites abertos no navegador não conseguem controlá-lo.
+- `curso.json` e `painel_config.json` contêm ou apontam para o seu login e ficam fora do git (`.gitignore`). Nunca publique esses arquivos.

@@ -293,9 +293,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // 3. Salvar arquivo curso.json para rodar no script Python
-  downloadCourseJsonBtn.addEventListener("click", (e) => {
-    e.preventDefault();
+  // Monta o curso coletado (com token) e entrega o JSON pronto para salvar ou enviar ao painel
+  function montarCurso(feito) {
     chrome.storage.local.get(["courseStructure", "token", "subdomain", "m3u8Url"], (res) => {
       const payload = res.courseStructure || {
         courseName: "Curso Hotmart",
@@ -340,7 +339,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
       });
 
-      const jsonStr = JSON.stringify(payload, null, 2);
+      feito(JSON.stringify(payload, null, 2));
+    });
+  }
+
+  // 3. Salvar arquivo curso.json para rodar no script Python
+  downloadCourseJsonBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    montarCurso((jsonStr) => {
       const blob = new Blob([jsonStr], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -352,6 +358,26 @@ document.addEventListener("DOMContentLoaded", async () => {
       URL.revokeObjectURL(url);
       showToast("💾 Arquivo 'curso.json' salvo com sucesso!");
     });
+  });
+
+  // Painel de download (python painel.py)
+  const PAINEL = "http://127.0.0.1:8765";
+  const PAINEL_DESLIGADO = "⚠️ Painel desligado. Rode uma vez: python painel.py --instalar";
+
+  document.getElementById("sendToPanelBtn").addEventListener("click", (e) => {
+    e.preventDefault();
+    montarCurso((jsonStr) => {
+      fetch(`${PAINEL}/curso`, { method: "POST", headers: { "Content-Type": "application/json" }, body: jsonStr })
+        .then((r) => showToast(r.ok ? "📤 Curso enviado ao painel!" : `⚠️ O painel recusou o curso (HTTP ${r.status})`))
+        .catch(() => showToast(PAINEL_DESLIGADO));
+    });
+  });
+
+  document.getElementById("openPanelBtn").addEventListener("click", (e) => {
+    e.preventDefault();
+    fetch(`${PAINEL}/estado`)
+      .then(() => chrome.tabs.create({ url: `${PAINEL}/` }))
+      .catch(() => showToast(PAINEL_DESLIGADO));
   });
 
   // Marcar todos os módulos

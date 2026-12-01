@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hotmart Token & Video Grabber",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Captura automaticamente Tokens, Grade de Aulas (Módulos) e Streams de Vídeo (.m3u8) da Hotmart.",
   "permissions": [
     "storage",
@@ -16,7 +16,8 @@
     "*://*.sparkleapp.com.br/*",
     "*://*.cloudfront.net/*",
     "*://*.akamaized.net/*",
-    "*://*.hotmart.host/*"
+    "*://*.hotmart.host/*",
+    "http://127.0.0.1:8765/*"
   ],
   "background": {
     "service_worker": "background.js"
