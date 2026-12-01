@@ -61,6 +61,8 @@ button,select,input{font:inherit;color:inherit}
 h1{font:700 clamp(24px,4.2vw,40px)/1.1 var(--display);letter-spacing:-.02em;margin:0;max-width:22ch;text-wrap:balance;overflow-wrap:anywhere}
 .resumo{margin:12px 0 0;color:var(--cinza);font-size:17px}
 .resumo b{font:700 22px/1 var(--display);color:var(--osso)}
+.ritmo{display:block;margin-top:6px;font-size:15px;color:var(--cinza)}
+.ritmo strong{color:var(--ambar);font-weight:600}
 .mapa{margin-top:22px;padding:18px;background:var(--fuligem);border:1px solid var(--linha);border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;transition:box-shadow .6s}
 body.turbo .mapa{box-shadow:0 0 0 1px color-mix(in srgb,var(--laranja) 55%,transparent),0 18px 60px -30px var(--laranja)}
 .modulo{display:grid;grid-template-columns:minmax(120px,210px) minmax(0,1fr);gap:14px;align-items:center;cursor:pointer}
@@ -97,6 +99,12 @@ body.turbo .mapa{box-shadow:0 0 0 1px color-mix(in srgb,var(--laranja) 55%,trans
 .auto{flex-basis:100%;color:var(--cinza);font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .auto select{background:var(--fuligem);border:1px solid var(--linha);border-radius:8px;padding:3px 6px}
 .auto input{accent-color:var(--laranja);width:16px;height:16px}
+.ajustes{flex-basis:100%;border:0;color:var(--cinza);font-size:14px}
+.ajustes summary{padding:4px 0;font-weight:500;color:var(--cinza)}
+.ajustes summary:hover{color:var(--osso)}
+.ajustes .campos{display:flex;flex-wrap:wrap;gap:10px 28px;padding:10px 0 4px}
+.ajustes label{display:flex;align-items:center;gap:8px}
+.ajustes select{background:var(--fuligem);border:1px solid var(--linha);border-radius:8px;padding:3px 6px}
 
 /* agora */
 .agora{margin-top:30px}
@@ -118,9 +126,13 @@ summary::-webkit-details-marker{display:none}
 summary .n{margin-left:auto;color:var(--cinza);font-weight:500;font-size:14px;font-variant-numeric:tabular-nums}
 summary svg{width:14px;height:14px;transition:transform .2s;flex:none;color:var(--cinza)}
 details[open] summary svg{transform:rotate(90deg)}
-.aula{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;padding:7px 2px 7px 24px;font-size:15px;align-items:center}
+.aula{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:10px;padding:7px 2px 7px 24px;font-size:15px;align-items:center}
 .aula svg{width:16px;height:16px}
 .aula .info{color:var(--cinza);font-size:13px;text-align:right}
+.acoes{display:flex;gap:2px}
+.acao{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--cinza);cursor:pointer}
+.acao:hover{background:var(--fuligem);color:var(--ambar)}
+.acao svg{width:17px;height:17px}
 .ok svg{color:var(--ambar)} .erro svg,.erro .info{color:var(--falha)} .vai svg{color:var(--laranja)} .espera svg{color:var(--frio)}
 .vazio{color:var(--cinza);padding:28px 0}
 .vazio ol{margin:14px 0 0;padding-left:22px;color:var(--osso)}
@@ -179,6 +191,16 @@ body.acendeu .marca svg{animation:acende .9s cubic-bezier(.3,1.5,.5,1)}
       <select id="fim" aria-label="Fim do Turbo automático"></select>
       <span id="manual"></span>
     </div>
+    <details class="ajustes">
+      <summary>Ajustar os modos</summary>
+      <div class="campos">
+        <label>Turbo baixa <select id="turboAulas" aria-label="Aulas ao mesmo tempo no Turbo"></select> aulas ao mesmo tempo</label>
+        <label>Modo leve usa até <select id="leveKbps" aria-label="Limite de banda do modo leve">
+          <option value="256">256 KB/s</option><option value="512">512 KB/s</option><option value="1024">1 MB/s</option>
+          <option value="2048">2 MB/s</option><option value="5120">5 MB/s</option><option value="10240">10 MB/s</option>
+        </select></label>
+      </div>
+    </details>
   </section>
 
   <section class="agora" id="agora" hidden>
@@ -214,6 +236,15 @@ const abertos = new Set();
 let ultimo = null, ocupado = false, turboAntes = null;
 
 for (const s of [$('ini'), $('fim')]) for (let h = 0; h < 24; h++) s.add(new Option(h + 'h', h));
+for (let n = 1; n <= 6; n++) $('turboAulas').add(new Option(n, n));
+const modos = () => cmd('/modos', {turbo_aulas: +$('turboAulas').value, leve_kbps: +$('leveKbps').value});
+$('turboAulas').onchange = modos; $('leveKbps').onchange = modos;
+const ABRIR = {
+  video:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
+  pasta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>'
+};
+const fmtVel = b => b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB/s' : Math.round(b / 1024) + ' KB/s';
+const fmtTempo = s => s < 3600 ? Math.max(1, Math.round(s / 60)) + ' min' : Math.floor(s / 3600) + 'h' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 async function cmd(caminho, corpo){
@@ -234,7 +265,7 @@ const nomeBonito = n => /\s/.test(n) ? n : n.replace(/[-_]+/g, ' ').replace(/^./
 
 function porModulo(aulas){
   const mods = new Map();
-  for (const a of aulas){ if (!mods.has(a.modulo)) mods.set(a.modulo, []); mods.get(a.modulo).push(a); }
+  aulas.forEach((a, i) => { a.i = i; if (!mods.has(a.modulo)) mods.set(a.modulo, []); mods.get(a.modulo).push(a); });
   return mods;
 }
 
@@ -263,13 +294,18 @@ function lista(e){
       let info = '';
       if (a.status === 'baixando') info = `${a.pct.toFixed(0)}%`;
       else if (a.motivo) info = esc(a.motivo);
-      html += `<div class="aula ${CLASSE[a.status]}" title="${{baixada:'Baixada',baixando:'Baixando',falhou:'Falhou',falta:'Falta'}[a.status]}">${ICONE[a.status]}<span>${esc(a.titulo)}</span><span class="info">${info}</span></div>`;
+      let acoes = '';
+      if (a.status === 'baixada') acoes += `<button class="acao" data-i="${a.i}" data-t="video" aria-label="Assistir ${esc(a.titulo)}" title="Assistir">${ABRIR.video}</button>`;
+      if (a.status !== 'falta') acoes += `<button class="acao" data-i="${a.i}" data-t="pasta" aria-label="Abrir a pasta de ${esc(a.titulo)}" title="Abrir a pasta">${ABRIR.pasta}</button>`;
+      html += `<div class="aula ${CLASSE[a.status]}" title="${{baixada:'Baixada',baixando:'Baixando',falhou:'Falhou',falta:'Falta'}[a.status]}">${ICONE[a.status]}<span>${esc(a.titulo)}</span><span class="info">${info}</span><span class="acoes">${acoes}</span></div>`;
     }
     html += '</details>';
   }
   $('lista').innerHTML = html || '<p class="vazio">Tudo baixado.</p>';
   for (const d of $('lista').querySelectorAll('details'))
     d.ontoggle = () => d.open ? abertos.add(d.dataset.m) : abertos.delete(d.dataset.m);
+  for (const b of $('lista').querySelectorAll('.acao'))
+    b.onclick = () => fetch('/abrir', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({indice: +b.dataset.i, tipo: b.dataset.t})});
 }
 
 function agora(e){
@@ -286,8 +322,10 @@ function mostrar(e){
   $('vazio').hidden = tem;
   $('curso').textContent = e.curso ? nomeBonito(e.curso) : 'Bora baixar um curso';
   $('login').textContent = e.token_valido_ate ? 'Login válido até ' + e.token_valido_ate : '';
-  $('aviso').innerHTML = e.token_vencido ? '<div class="aviso">O login da Hotmart venceu. Colete o curso de novo pela extensão e clique em Enviar para o painel. O que já baixou continua salvo.</div>' : '';
-  $('resumo').innerHTML = tem ? `<b>${c.baixada}</b> de <b>${total}</b> aulas baixadas` : '';
+  $('aviso').innerHTML = e.token_vencido ? '<div class="aviso">O login da Hotmart venceu. Abra qualquer aula da Hotmart com a extensão ligada: o login novo chega sozinho e o download continua. O que já baixou continua salvo.</div>' : '';
+  let ritmo = '';
+  if (e.rodando && e.velocidade) ritmo = `<span class="ritmo">Baixando a <strong>${fmtVel(e.velocidade)}</strong>${e.eta_segundos ? `, termina em cerca de <strong>${fmtTempo(e.eta_segundos)}</strong>` : ''}</span>`;
+  $('resumo').innerHTML = tem ? `<b>${c.baixada}</b> de <b>${total}</b> aulas baixadas${ritmo}` : '';
   for (const [id, k] of [['nBaixada','baixada'],['nBaixando','baixando'],['nFalhou','falhou'],['nFalta','falta']]) $(id).textContent = c[k];
   $('rodar').disabled = !tem || e.rodando || e.token_vencido;
   $('rodar').querySelector('span').textContent = e.rodando ? 'Rodando' : (c.baixada ? 'Continuar' : 'Rodar');
@@ -298,11 +336,16 @@ function mostrar(e){
   if (turboAntes === false && turbo){ document.body.classList.remove('acendeu'); void document.body.offsetWidth; document.body.classList.add('acendeu'); }
   turboAntes = turbo;
   $('modoTitulo').textContent = turbo ? 'Turbo ligado' : 'Turbo desligado';
-  $('modoSub').textContent = turbo ? '3 aulas por vez, sem limite de banda' : '1 aula por vez, até 1 MB/s, sem pesar no PC';
+  const md = e.modos || {turbo_aulas: 3, leve_kbps: 1024};
+  $('modoSub').textContent = turbo ? `${md.turbo_aulas} ${md.turbo_aulas > 1 ? 'aulas' : 'aula'} por vez, sem limite de banda`
+                                   : `1 aula por vez, até ${fmtVel(md.leve_kbps * 1024).replace(',0', '')}, sem pesar no PC`;
   if (!ocupado){
     $('turbo').checked = turbo;
     const a = e.turbo_auto || {};
     $('autoAtivo').checked = !!a.ativo; $('ini').value = a.inicio ?? 0; $('fim').value = a.fim ?? 7;
+    const m = e.modos || {};
+    if (document.activeElement !== $('turboAulas')) $('turboAulas').value = m.turbo_aulas ?? 3;
+    if (document.activeElement !== $('leveKbps')) $('leveKbps').value = m.leve_kbps ?? 1024;
   }
   $('manual').textContent = e.turbo_manual_ate ? (e.turbo_manual_ate === 'sem prazo' ? '(sua escolha manual vale até você mudar)' : `(sua escolha manual vale até ${e.turbo_manual_ate})`) : '';
   if (tem){ const mods = porModulo(e.aulas); mapa(mods); lista(e); agora(e); }
