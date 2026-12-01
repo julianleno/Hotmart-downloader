@@ -143,8 +143,9 @@ _PARADO.set()
 
 
 class _Rodada:
-    def __init__(self, fila, ativos):
-        self.parar, self.fila, self.ativos = threading.Event(), fila, ativos
+    def __init__(self, fila, ativos, session=None, base=None):
+        # login e pasta do curso desta rodada: trocar de curso no meio não mexe no que ainda está baixando
+        self.parar, self.fila, self.ativos, self.session, self.base = threading.Event(), fila, ativos, session, base
         self.inicio, self.feitas = time.time(), 0
 
 
@@ -197,7 +198,7 @@ def _aulas_do_curso(data, base):
             continue
         for li, lesson in enumerate(mod.get('lessons', []), 1):
             pasta, titulo = pasta_da_aula(base, mod, mi, lesson, li)
-            yield mod.get('name', f'Módulo {mi}'), pasta, titulo, lesson
+            yield str(mod.get('name', f'Módulo {mi}')), pasta, titulo, lesson
 
 
 def _chave(caminho):
@@ -308,6 +309,13 @@ class Motor:
             if any(t.is_alive() for t in self._trabalhadores):
                 raise ValueError('Ainda terminando um download. Tente de novo em alguns segundos.')
             os.makedirs(nova, exist_ok=True)
+            if mover:  # os outros cursos da vitrine vão junto
+                for outro in os.listdir(self.raiz) if os.path.isdir(self.raiz) else []:
+                    de, para = os.path.join(self.raiz, outro), os.path.join(nova, outro)
+                    if (os.path.isfile(os.path.join(de, 'curso.json')) and not os.path.exists(para)
+                            and not (antiga and _chave(de) == _chave(antiga))):
+                        shutil.move(de, para)
+                self._resumos.clear()
             if self.data:
                 base = os.path.join(nova, os.path.basename(antiga))
                 if mover and os.path.isdir(antiga) and not os.path.exists(base):
@@ -377,7 +385,8 @@ class Motor:
     def _curso_json(self, pasta):
         pasta = str(pasta or '')
         caminho = os.path.join(self.raiz, pasta, 'curso.json')
-        if pasta in ('', '.', '..') or '/' in pasta or '\\' in pasta or not os.path.isfile(caminho):
+        dentro = _chave(os.path.dirname(os.path.dirname(os.path.abspath(caminho)))) == _chave(self.raiz)
+        if pasta in ('', '.', '..') or any(c in pasta for c in '/\\:') or not dentro or not os.path.isfile(caminho):
             raise ValueError('Curso não encontrado na pasta de download.')
         return caminho
 
@@ -386,8 +395,8 @@ class Motor:
 
     def _aulas_de(self, caminho):
         """(nome, aulas) de um curso. O ativo vem da memória; os outros, do disco, sem renomear nada."""
-        if self._eh_ativo(caminho):
-            with self._lock:
+        with self._lock:
+            if self._eh_ativo(caminho):
                 return (self.data.get('courseName') or os.path.basename(self.base),
                         [{'modulo': a['modulo'], 'titulo': a['titulo'], 'status': a['status']} for a in self.aulas])
         chave = _chave(caminho)
@@ -415,20 +424,22 @@ class Motor:
                 continue
             try:
                 nome, aulas = self._aulas_de(caminho)
-            except (OSError, ValueError, AttributeError, TypeError):  # curso.json quebrado não derruba a vitrine
-                continue
-            por_modulo = {}
-            for a in aulas:
-                feitas, total = por_modulo.get(a['modulo'], (0, 0))
-                por_modulo[a['modulo']] = (feitas + (a['status'] == 'baixada'), total + 1)
-            lista.append({'pasta': pasta, 'nome': nome, 'total': len(aulas), 'ativo': self._eh_ativo(caminho),
-                          'feitas': sum(a['status'] == 'baixada' for a in aulas),
-                          'modulos': [round(f * 100 / t) for f, t in por_modulo.values()]})
+                por_modulo = {}
+                for a in aulas:
+                    feitas, total = por_modulo.get(a['modulo'], (0, 0))
+                    por_modulo[a['modulo']] = (feitas + (a['status'] == 'baixada'), total + 1)
+                lista.append({'pasta': pasta, 'nome': str(nome), 'total': len(aulas), 'ativo': self._eh_ativo(caminho),
+                              'feitas': sum(a['status'] == 'baixada' for a in aulas),
+                              'modulos': [round(f * 100 / t) for f, t in por_modulo.values()]})
+            except Exception as e:  # curso.json quebrado ou estranho fica fora, sem derrubar a vitrine
+                loga(self.raiz, 'WARN', f'Curso {pasta} fora da vitrine: {e}')
         return sorted(lista, key=lambda c: c['nome'].lower())
 
     def ver_curso(self, pasta):
         """Aulas de qualquer curso, só para olhar: não pausa o download nem troca o curso ativo."""
-        nome, aulas = self._aulas_de(self._curso_json(pasta))
+        caminho = self._curso_json(pasta)
+        self._resumos.pop(_chave(caminho), None)
+        nome, aulas = self._aulas_de(caminho)
         feitas = sum(a['status'] == 'baixada' for a in aulas)
         return {'curso': nome, 'pasta': pasta, 'aulas': aulas,
                 'contagem': {'baixada': feitas, 'falta': len(aulas) - feitas}}
@@ -514,7 +525,7 @@ class Motor:
             self.session = sessao_hotmart(self.data)
             n = self.config['modos']['turbo_aulas'] if self.modo_em_uso == 'turbo' else MODOS['leve']['aulas']
             # Cada rodada tem sinal, fila e contador próprios: trabalhador antigo não mexe na rodada nova
-            rodada = self._rodada = _Rodada(fila, n)
+            rodada = self._rodada = _Rodada(fila, n, self.session, self.base)
             self._trabalhadores = [threading.Thread(target=self._trabalhar, args=(rodada,), daemon=True) for _ in range(n)]
         for t in self._trabalhadores:
             t.start()
@@ -579,16 +590,16 @@ class Motor:
         try:
             os.makedirs(pasta, exist_ok=True)
             if not lesson.get('description') and lesson.get('hash') and product:
-                lesson['description'] = descricao_pela_api(self.session, product.group(1), lesson['hash'])
+                lesson['description'] = descricao_pela_api(rodada.session, product.group(1), lesson['hash'])
             if lesson.get('description'):
                 salvar_descricao(pasta, lesson['description'])
             if lesson.get('hash') and product:
                 # link assinado vence: pede na hora e não guarda no curso.json
-                anexos = anexos_pela_api(self.session, product.group(1), lesson['hash'])
+                anexos = anexos_pela_api(rodada.session, product.group(1), lesson['hash'])
                 lesson = {**lesson, 'attachments': anexos or lesson.get('attachments') or []}
-            baixar_materiais_da_aula(pasta, lesson, self.session, self.base)
+            baixar_materiais_da_aula(pasta, lesson, rodada.session, rodada.base)
         except Exception as e:
-            loga(self.base, 'ERROR', f'Materiais de {aula["titulo"]}: {e}')
+            loga(rodada.base, 'ERROR', f'Materiais de {aula["titulo"]}: {e}')
         if rodada.parar.is_set():
             return  # pausado: a aula volta para "falta"
         if not aula['video']:
@@ -596,7 +607,7 @@ class Motor:
         saida = os.path.join(pasta, f'{aula["titulo"]}.mp4')
         motivo = ''
         for _ in range(2):
-            novos = links_video_novos(self.session, product.group(1), lesson['hash']) if product and lesson.get('hash') else []
+            novos = links_video_novos(rodada.session, product.group(1), lesson['hash']) if product and lesson.get('hash') else []
             if rodada.parar.is_set():
                 return
             if novos is None and not lesson.get('m3u8Url'):
@@ -620,7 +631,7 @@ class Motor:
             if ok:
                 rodada.feitas += 1
                 return self._marcar(aula, 'baixada')
-        loga(self.base, 'ERROR', f'Vídeo falhou ({aula["titulo"]}): {motivo}')
+        loga(rodada.base, 'ERROR', f'Vídeo falhou ({aula["titulo"]}): {motivo}')
         self._marcar(aula, 'falhou', motivo)
 
     def _marcar(self, aula, status, motivo=''):

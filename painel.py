@@ -188,6 +188,35 @@ h2{font:700 22px/1.15 var(--titulo);margin:0;overflow-wrap:anywhere}
 .cursor{display:inline-block;width:10px;height:17px;background:#9DFFB0;vertical-align:-2px;animation:pisca 1s steps(1) infinite}
 @keyframes pisca{50%{opacity:0}}
 
+/* terminal que aceita comandos */
+.entrada{display:flex;gap:8px;align-items:center}
+.entrada input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#9DFFB0;font:inherit;text-shadow:inherit;caret-color:#9DFFB0;padding:0}
+.crt canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* easter eggs */
+.treme{animation:treme .45s}
+@keyframes treme{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.toast{position:fixed;left:16px;bottom:16px;z-index:20;max-width:min(380px,calc(100vw - 32px));border:1px solid var(--linha);background:var(--cromo);
+  box-shadow:inset 1px 1px 0 var(--luz),inset -1px -1px 0 var(--escuro),4px 5px 0 rgb(0 0 0/.4);padding:12px 14px;display:flex;gap:12px;align-items:center;
+  animation:entra .35s cubic-bezier(.3,1.4,.5,1)}
+.toast b{display:block;font:700 15px/1.2 var(--titulo)}
+.toast small{color:var(--apagado)}
+.trofeu{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFF3B8,var(--aba) 60%,#B88A00);
+  border:1px solid var(--linha);font:900 20px/1 var(--digito);color:#111}
+@keyframes entra{from{transform:translateY(30px);opacity:0}}
+.mascote{position:fixed;right:18px;bottom:18px;z-index:20;display:flex;align-items:flex-end;gap:10px;cursor:pointer;animation:entra .4s cubic-bezier(.3,1.4,.5,1)}
+.mascote svg{width:64px;height:72px;flex:none;animation:boia 2.4s ease-in-out infinite;filter:drop-shadow(2px 3px 0 rgb(0 0 0/.35))}
+@keyframes boia{50%{transform:translateY(-6px)}}
+.balao{max-width:240px;background:#FFFFE1;color:#111;border:1px solid #111;border-radius:10px;padding:10px 12px;font-size:14px;box-shadow:3px 3px 0 rgb(0 0 0/.3);position:relative}
+.balao:after{content:"";position:absolute;right:-9px;bottom:16px;border:8px solid transparent;border-left-color:#111}
+.disquete{position:fixed;top:-60px;z-index:19;width:34px;height:34px;pointer-events:none;animation:cai linear forwards}
+@keyframes cai{to{transform:translateY(calc(100vh + 120px)) rotate(540deg)}}
+body.arcade{font-family:var(--crt);font-size:18px}
+body.arcade h1,body.arcade h2,body.arcade .btn,body.arcade .aba,body.arcade .logo{font-family:var(--crt)!important;letter-spacing:.04em}
+body.arcade:after{content:"";position:fixed;inset:0;z-index:30;pointer-events:none;
+  background:repeating-linear-gradient(transparent 0 2px,rgb(0 0 0/.18) 2px 3px),radial-gradient(ellipse at center,transparent 60%,rgb(0 0 0/.45));mix-blend-mode:multiply}
+body.arcade .fundo{filter:saturate(1.6) hue-rotate(-25deg) contrast(1.15)}
+
 @media (max-width:800px){.duas{grid-template-columns:minmax(0,1fr)}.direita{margin-left:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -361,11 +390,13 @@ h2{font:700 22px/1.15 var(--titulo);margin:0;overflow-wrap:anywhere}
       <section class="janela" style="margin-top:40px" id="cTerminal">
         <div class="aba"><i class="fechar"></i><span>Terminal</span></div>
         <div class="barra"></div>
-        <div class="corpo crt" id="term"></div>
+        <div class="corpo crt" id="term"><div id="termSaida"></div>
+          <label class="linha entrada"><span class="prompt">voce@casa:~$</span><input id="termInput" autocomplete="off" spellcheck="false" aria-label="Comando do terminal (digite help)"></label></div>
       </section>
     </div>
   </main>
 </div>
+<div id="extras"></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -401,7 +432,7 @@ async function cmd(caminho, corpo){
 /* ---------- navegação: #cursos ou #curso:<pasta> ---------- */
 function rota(){
   const m = location.hash.match(/^#curso:(.+)$/);
-  vendo = m ? decodeURIComponent(m[1]) : null;
+  try { vendo = m ? decodeURIComponent(m[1]) : null; } catch { vendo = null; }
   $('curso').hidden = !vendo; $('inicio').hidden = !!vendo;
   outro = null; confirmar = null;
   if (vendo && est && vendo !== est.pasta_curso) carregarOutro();
@@ -409,8 +440,14 @@ function rota(){
 }
 const abrirCurso = p => { location.hash = 'curso:' + encodeURIComponent(p); };
 const irInicio = () => { location.hash = 'cursos'; };
+let lendoOutro = false;
 async function carregarOutro(){
-  try { outro = await post('/ver_curso', {pasta: vendo}); } catch (e) { aviso(e.message); irInicio(); }
+  if (lendoOutro) return;
+  lendoOutro = true;
+  const pasta = vendo;
+  try { const r = await post('/ver_curso', {pasta}); if (pasta === vendo) outro = r; }
+  catch (e) { aviso(e.message); irInicio(); }
+  finally { lendoOutro = false; }
   desenhar();
 }
 
@@ -461,7 +498,7 @@ const SELO = {baixada:['ok','Baixada'], baixando:['vai','Baixando'], falhou:['er
 function telaCurso(){
   const ativo = vendo === est.pasta_curso;
   const d = ativo ? {curso: est.curso, aulas: est.aulas, contagem: est.contagem} : outro;
-  if (!d) return;
+  if (!d){ $('cBotoes').innerHTML = ''; return; }
   const c = d.contagem, total = d.aulas.length, p = total ? Math.round(c.baixada / total * 100) : 0;
   const rodando = ativo && est.rodando, completo = total > 0 && c.baixada === total;
   $('cJanela').classList.toggle('ativa', ativo);
@@ -540,7 +577,7 @@ function terminal(vivas){
     html += `<div class="linha cinza">pausado. ${c.baixada} baixadas, ${c.falta} faltam${c.falhou ? `, ${c.falhou} falharam` : ''}.</div>`;
     for (const a of est.aulas.filter(a => a.status === 'falhou').slice(0, 4)) html += `<div class="linha erro">x ${esc(a.titulo)}: ${esc(a.motivo)}</div>`;
   }
-  $('term').innerHTML = html + '<div class="linha"><span class="prompt">voce@casa:~$</span> <span class="cursor"></span></div>';
+  $('termSaida').innerHTML = html + historico.join('');
 }
 
 /* ---------- topo e ajustes ---------- */
@@ -595,8 +632,10 @@ function desenhar(){
   if (vendo) telaCurso(); else vitrine();
 }
 
-let falhasSeguidas = 0;
+let falhasSeguidas = 0, buscando = false, deNovo = false;
 async function atualizar(){
+  if (buscando){ deNovo = true; return; }
+  buscando = true;
   try {
     const [e, c] = await Promise.all([fetch('/estado').then(r => r.json()), fetch('/cursos').then(r => r.json())]);
     est = e; cursos = c; falhasSeguidas = 0;
@@ -604,12 +643,157 @@ async function atualizar(){
     if (est.token_vencido) aviso('O login da Hotmart venceu. Abra qualquer aula da Hotmart com a extensão ligada: o login novo chega sozinho e o download continua. O que já baixou continua salvo.');
     else if (atual.startsWith('O login') || atual.startsWith('O painel parou')) aviso('');
     if (vendo && vendo === est.pasta_curso) outro = null;
-    else if (vendo && !outro) carregarOutro();
+    else if (vendo) carregarOutro();
+    conquistas();
     desenhar();
   } catch {
     if (++falhasSeguidas >= 2) aviso('O painel parou de responder. Abra de novo com: python painel.py');
+  } finally {
+    buscando = false;
+    if (deNovo){ deNovo = false; atualizar(); }
   }
 }
+/* ---------- easter eggs ---------- */
+let audio = null;
+function bip(notas, dur = .09, tipo = 'square'){
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    notas.forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * dur;
+      o.type = tipo; o.frequency.value = f; g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(.001, t + dur * .95);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+    });
+  } catch {}
+}
+const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function toast(titulo, texto, icone = '!'){
+  const el = document.createElement('div');
+  el.className = 'toast'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span class="trofeu">${esc(icone)}</span><span><b>${esc(titulo)}</b><small>${esc(texto)}</small></span>`;
+  $('extras').appendChild(el); setTimeout(() => el.remove(), 5200);
+}
+function chuvaDeDisquetes(){
+  if (calmo) return;
+  const cores = ['#3366CC', '#FF7A1A', '#2E9E4E', '#C8323C', '#9B5DE5', '#111111'];
+  for (let i = 0; i < 28; i++){
+    const d = document.createElement('div'), cor = cores[i % cores.length];
+    d.className = 'disquete';
+    d.style.left = Math.random() * 100 + 'vw'; d.style.animationDuration = 2.5 + Math.random() * 2.5 + 's'; d.style.animationDelay = Math.random() * 1.5 + 's';
+    d.innerHTML = `<svg viewBox="0 0 24 24"><path d="M3 3h15l3 3v15H3z" fill="${cor}" stroke="#111"/><rect x="7" y="3" width="9" height="6" fill="#ddd" stroke="#111"/><rect x="12" y="4" width="2" height="4" fill="#111"/><rect x="6" y="13" width="12" height="8" fill="#fff" stroke="#111"/></svg>`;
+    $('extras').appendChild(d); setTimeout(() => d.remove(), 6000);
+  }
+}
+
+// 1. Código Konami: modo fliperama
+const KONAMI = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+let konami = 0;
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,select,textarea')) return;
+  konami = (e.key === KONAMI[konami] || e.key.toLowerCase() === KONAMI[konami]) ? konami + 1 : (e.key === KONAMI[0] ? 1 : 0);
+  if (konami < KONAMI.length) return;
+  konami = 0;
+  const liga = document.body.classList.toggle('arcade');
+  bip(liga ? [523, 659, 784, 1047, 784, 1047] : [784, 523, 392], .08);
+  toast(liga ? 'Trapaça ativada' : 'Trapaça desativada', liga ? 'Modo fliperama: 30 vidas extras (só de enfeite).' : 'De volta ao modo normal.', liga ? '30' : '0');
+});
+
+// 2. Sete cliques no logo: o Marquinho aparece
+const FALAS = [
+  'Oi! Eu sou o Marquinho. Marco página, e agora marco presença.',
+  'Parece que você está baixando um curso. Quer ajuda? Brincadeira, eu só sei apontar pra baixo.',
+  'Dica: deixe o Turbo sozinho à noite e acorde com tudo baixado.',
+  'Baixou? Agora assiste, hein. Curso parado na pasta não ensina nada.',
+  'Esse painel roda inteiro no seu computador. Nada sai daqui.',
+  'Experimente digitar help no terminal da tela do curso.',
+  'Já tentou o código Konami? Cima, cima, baixo, baixo...',
+];
+let cliques = [], fala = 0;
+$('logo').addEventListener('click', () => {
+  const agora = Date.now();
+  cliques = cliques.filter(t => agora - t < 3000).concat(agora);
+  if (cliques.length < 7) return;
+  cliques = [];
+  $('extras').querySelector('.mascote')?.remove();
+  const m = document.createElement('div');
+  m.className = 'mascote'; m.title = 'Clique para o Marquinho ir embora';
+  m.innerHTML = `<div class="balao">${esc(FALAS[fala++ % FALAS.length])}</div>
+    <svg viewBox="0 0 32 36" aria-hidden="true"><path d="M8 3h16a2 2 0 0 1 2 2v26l-10-6.5L6 31V5a2 2 0 0 1 2-2z" fill="#FF7A1A" stroke="#3A1A08" stroke-width="1.2"/>
+    <circle cx="12.5" cy="12" r="3" fill="#fff"/><circle cx="19.5" cy="12" r="3" fill="#fff"/><circle cx="13" cy="12.6" r="1.4" fill="#111"/><circle cx="20" cy="12.6" r="1.4" fill="#111"/>
+    <path d="M12.5 18c2 2 5 2 7 0" stroke="#3A1A08" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`;
+  m.onclick = () => m.remove();
+  $('extras').appendChild(m); bip([392, 523, 659], .07, 'triangle');
+});
+
+// 3. Fechar uma janela: ela treme e o Mac apita
+document.addEventListener('click', e => {
+  const f = e.target.closest('.fechar'); if (!f) return;
+  const j = f.closest('.janela');
+  j.classList.remove('treme'); void j.offsetWidth; j.classList.add('treme');
+  bip([880, 660], .07);
+});
+
+// 4. Conquista quando um curso chega a 100% com o painel aberto
+const vistos = {};
+function conquistas(){
+  for (const c of cursos){
+    const ativo = c.pasta === est.pasta_curso, feitas = ativo ? est.contagem.baixada : c.feitas;
+    const completo = c.total > 0 && feitas === c.total;
+    if (vistos[c.pasta] === false && completo){
+      toast('Conquista desbloqueada', `Curso zerado: ${nomeBonito(c.nome)}`, '100');
+      bip([523, 659, 784, 1047, 1319], .11, 'triangle'); chuvaDeDisquetes();
+    }
+    vistos[c.pasta] = completo;
+  }
+}
+
+// 5. Terminal que aceita comandos
+const historico = [];
+const linha = (t, cls = '') => historico.push(`<div class="linha ${cls}">${esc(t)}</div>`);
+const VACA = t => [' ' + '_'.repeat(t.length + 2), `< ${t} >`, ' ' + '-'.repeat(t.length + 2),
+  '        \\   ^__^', '         \\  (oo)\\_______', '            (__)\\       )\\/\\', '                ||----w |', '                ||     ||'].join('\n');
+function matrix(){
+  if (calmo) return linha('acorde, Neo. (efeito desligado: seu sistema pede menos movimento)', 'cinza');
+  const tela = $('term'), cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+  cv.width = tela.clientWidth; cv.height = tela.clientHeight; tela.appendChild(cv);
+  const cols = Array(Math.ceil(cv.width / 14)).fill(0), letras = 'BAIXAI01アイウエオカキクケコ';
+  const id = setInterval(() => {
+    ctx.fillStyle = 'rgba(5,8,6,.18)'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#9DFFB0'; ctx.font = '16px VT323, monospace';
+    cols.forEach((y, i) => { ctx.fillText(letras[Math.floor(Math.random() * letras.length)], i * 14, y);
+      cols[i] = y > cv.height && Math.random() > .95 ? 0 : y + 16; });
+  }, 50);
+  setTimeout(() => { clearInterval(id); cv.remove(); }, 6000);
+}
+const COMANDOS = {
+  help: () => linha('comandos: ls, status, rodar, pausar, turbo, clear, cowsay <texto>, matrix, versao, exit', 'cinza'),
+  ajuda: () => COMANDOS.help(),
+  ls: () => cursos.forEach(c => linha(`${c.pasta}/   ${c.pasta === est.pasta_curso ? est.contagem.baixada : c.feitas}/${c.total} aulas`)),
+  status: () => { const c = est.contagem; linha(`${c.baixada} baixadas, ${c.falta} faltam, ${c.falhou} falharam. ${est.rodando ? 'Baixando.' : 'Parado.'}`); },
+  rodar: () => { linha('ok, rodando.', 'cinza'); cmd('/rodar'); },
+  pausar: () => { linha('ok, pausado.', 'cinza'); cmd('/pausar'); },
+  turbo: () => { const liga = est.modo !== 'turbo'; linha(liga ? 'turbo ligado. segura!' : 'turbo desligado.', 'cinza'); cmd('/turbo', {ligado: liga}); },
+  clear: () => { historico.length = 0; }, limpar: () => { historico.length = 0; },
+  cowsay: arg => linha(VACA((arg || 'baixa aí').slice(0, 40))),
+  matrix: () => matrix(),
+  versao: () => linha('Baixai 2.0.0, codinome Bondi. Feito com café e nostalgia.'),
+  exit: () => linha('você não pode sair. Ainda tem aula pra baixar.', 'erro'),
+  whoami: () => linha('voce. Dono(a) dos cursos que comprou.'),
+};
+$('termInput').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const texto = e.target.value.trim(); e.target.value = '';
+  if (!texto) return;
+  historico.push(`<div class="linha"><span class="prompt">voce@casa:~$</span> ${esc(texto)}</div>`);
+  const [nome, ...resto] = texto.split(/\s+/), arg = resto.join(' ');
+  const c = nome.toLowerCase().replace(/^baixai$/, resto[0] ? resto[0].toLowerCase() : 'help');
+  if (c === 'sudo') linha('voce nao esta no arquivo sudoers. Este incidente sera reportado.', 'erro');
+  else if (c === 'rm') linha('nem pensar. Seus cursos ficam.', 'erro');
+  else if (COMANDOS[c]) COMANDOS[c](nome.toLowerCase() === 'baixai' ? resto.slice(1).join(' ') : arg);
+  else linha(`comando não encontrado: ${nome}. Digite help.`, 'erro');
+  while (historico.length > 40) historico.shift();
+  if (est) terminal(est.aulas.filter(a => a.status === 'baixando'));
+  $('term').scrollTop = $('term').scrollHeight;
+});
+
 addEventListener('hashchange', rota);
 rota(); atualizar(); setInterval(atualizar, 2000);
 </script>
@@ -652,7 +836,10 @@ def criar_servidor(motor, porta=PORTA):
             if self.path == '/estado':
                 return self._responder(200, json.dumps(motor.estado(), ensure_ascii=False).encode('utf-8'))
             if self.path == '/cursos':
-                return self._responder(200, json.dumps(motor.cursos(), ensure_ascii=False).encode('utf-8'))
+                try:
+                    return self._responder(200, json.dumps(motor.cursos(), ensure_ascii=False).encode('utf-8'))
+                except Exception as e:
+                    return self._responder(500, json.dumps({'erro': str(e)}, ensure_ascii=False).encode('utf-8'))
             self._responder(404)
 
         def do_POST(self):

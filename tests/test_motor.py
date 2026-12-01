@@ -555,3 +555,55 @@ def test_curso_json_quebrado_fica_fora_da_vitrine(tmp_path, monkeypatch):
     (quebrado / 'curso.json').write_text('{nao e json', encoding='utf-8')
     (tmp_path / 'Cursos' / 'Sem json').mkdir()
     assert [c['pasta'] for c in m.cursos()] == ['Curso A', 'Curso B']
+
+
+def test_curso_json_com_tipos_estranhos_nao_derruba_a_vitrine(tmp_path, monkeypatch):
+    m = dois_cursos(tmp_path, monkeypatch)
+    estranho = tmp_path / 'Cursos' / 'Estranho'
+    estranho.mkdir()
+    (estranho / 'curso.json').write_text(json.dumps({'courseName': 2024, 'modules': [
+        {'name': ['lista'], 'lessons': [{'title': 'X', 'hash': 'h', 'url': 'u'}]}]}), encoding='utf-8')
+    v = m.cursos()
+    assert sorted(c['pasta'] for c in v) == ['Curso A', 'Curso B', 'Estranho']
+    assert [c['nome'] for c in v if c['pasta'] == 'Estranho'] == ['2024']
+
+
+def test_pasta_fora_da_raiz_recusada(tmp_path, monkeypatch):
+    import pytest
+    m = dois_cursos(tmp_path, monkeypatch)
+    drive = os.path.splitdrive(str(tmp_path))[0] or 'C:'
+    for ruim in (drive, drive + 'Cursos', '.'):
+        with pytest.raises(ValueError):
+            m.ver_curso(ruim)
+
+
+def test_trocar_pasta_leva_todos_os_cursos(tmp_path, monkeypatch):
+    m = dois_cursos(tmp_path, monkeypatch)
+    nova = tmp_path / 'Nova'
+    m.definir_pasta(str(nova))
+    assert sorted(c['pasta'] for c in m.cursos()) == ['Curso A', 'Curso B']
+    assert (nova / 'Curso A' / 'curso.json').is_file() and not (tmp_path / 'Cursos' / 'Curso A').exists()
+
+
+def test_trabalhador_antigo_continua_com_a_pasta_e_o_login_do_curso_dele(tmp_path, monkeypatch):
+    m = dois_cursos(tmp_path, monkeypatch)  # B ativo, A com 1 aula baixada
+    solta, entrou, usados = threading.Event(), threading.Event(), []
+
+    def descricao(session, produto, h):  # a rede demora: o pausar() desiste de esperar (2 s)
+        entrou.set(); solta.wait(10)
+        return ''
+    monkeypatch.setattr(painel_motor, 'descricao_pela_api', descricao)
+    monkeypatch.setattr(painel_motor, 'baixar_materiais_da_aula',
+                        lambda pasta, lesson, session, base: usados.append((base, session.headers.get('authorization'))))
+    m.rodar()
+    assert entrou.wait(5)
+    base_b, login_b = m.base, m.session.headers['authorization']
+    m.data['token'] = token(time.time() + 7200)  # o curso A vai abrir com outro login
+    troca = threading.Thread(target=m.baixar_curso, args=('Curso A',))
+    troca.start()
+    assert esperar(lambda: m.base != base_b, 8)
+    solta.set(); troca.join(10)
+    assert esperar(lambda: len(usados) >= 2)
+    base_a, login_a = m.base, m.session.headers['authorization']
+    assert (base_b, login_b) in usados and set(usados) <= {(base_b, login_b), (base_a, login_a)}
+    m.pausar()

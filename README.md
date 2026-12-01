@@ -4,8 +4,6 @@
 
 <p align="center">Baixa cursos da Hotmart Club com um painel no navegador: vitrine com todos os seus cursos, pausa, continua e acelera de madrugada.</p>
 
-<p align="center"><sub>Antes se chamava Hot Downloader.</sub></p>
-
 > **Projeto para fins educacionais.** Serve para estudar automação de navegador, streaming HLS e
 > downloads paralelos. Use apenas em cursos que você comprou e tem acesso legítimo, e respeite os
 > termos de uso da Hotmart e os direitos dos autores. Não redistribua o conteúdo baixado.
