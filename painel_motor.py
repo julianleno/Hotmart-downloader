@@ -15,15 +15,18 @@ from hotmark import (baixar_materiais_da_aula, links_video_novos, loga, pasta_da
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
-# Valores dos modos. --limit-rate do yt-dlp vale por conexão: 2 x 512K ≈ 1 MB/s no Leve.
+# Valores dos modos. O limite do Leve é o total; o yt-dlp aplica --limit-rate por conexão.
 MODOS = {
-    'turbo': {'aulas': 3, 'pedacos': 8, 'limite': None, 'prioridade_baixa': False},
-    'leve': {'aulas': 1, 'pedacos': 2, 'limite': '512K', 'prioridade_baixa': True},
+    'turbo': {'aulas': 3, 'pedacos': 8, 'prioridade_baixa': False},
+    'leve': {'aulas': 1, 'pedacos': 2, 'prioridade_baixa': True},
 }
+MODOS_PADRAO = {'turbo_aulas': 3, 'leve_kbps': 1024}
 
 
 def _na_janela(hora, inicio, fim):
-    return inicio <= hora < fim if inicio <= fim else (hora >= inicio or hora < fim)
+    if inicio == fim:
+        return True  # "das 0h às 0h" = o dia todo
+    return inicio <= hora < fim if inicio < fim else (hora >= inicio or hora < fim)
 
 
 def modo_atual(agora, auto, inicio, fim, override):
@@ -40,11 +43,11 @@ def fim_do_periodo(agora, inicio, fim):
     return min(c for c in candidatos if c > agora)
 
 
-def comando_ytdlp(url, saida, modo):
+def comando_ytdlp(url, saida, modo, leve_kbps=MODOS_PADRAO['leve_kbps']):
     m = MODOS[modo]
     cmd = [sys.executable, '-m', 'yt_dlp', '--newline', '--no-warnings', '--continue', '-N', str(m['pedacos'])]
-    if m['limite']:
-        cmd += ['--limit-rate', m['limite']]
+    if modo == 'leve':
+        cmd += ['--limit-rate', f"{max(1, leve_kbps // m['pedacos'])}K"]
     return cmd + ['--add-header', 'Referer:https://play.hotmart.com/',
                   '--add-header', 'Origin:https://play.hotmart.com', '-o', saida, url]
 
@@ -52,6 +55,66 @@ def comando_ytdlp(url, saida, modo):
 def ler_progresso(linha):
     m = re.match(r'\[download\]\s+([\d.]+)%', linha.strip())
     return float(m.group(1)) if m else None
+
+
+_UNIDADES = {'B': 1, 'KiB': 1024, 'MiB': 1024 ** 2, 'GiB': 1024 ** 3}
+
+
+def ler_velocidade(linha):
+    """Bytes/s de uma linha de progresso do yt-dlp ('... at 2.50MiB/s ...')."""
+    m = re.search(r' at\s+([\d.]+)(B|KiB|MiB|GiB)/s', linha)
+    return float(m.group(1)) * _UNIDADES[m.group(2)] if m else None
+
+
+def estimar_eta(decorrido, feitas, restantes):
+    """Segundos até acabar, pelo ritmo desta rodada. Só depois de 2 aulas, para não chutar."""
+    return None if feitas < 2 else decorrido / feitas * restantes
+
+
+def notificar(titulo, texto):
+    """Aviso do Windows (toast), sem dependências: usa o WinRT pelo PowerShell."""
+    if os.name != 'nt':
+        return
+    xml = ('<toast><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text>'
+           '</binding></visual></toast>').format(
+        *(t.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;') for t in (titulo, texto)))
+    ps = ("[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]|Out-Null;"
+          "[Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom,ContentType=WindowsRuntime]|Out-Null;"
+          "$x=New-Object Windows.Data.Xml.Dom.XmlDocument;$x.LoadXml($env:HD_XML);"
+          r"$id='{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe';"
+          "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show("
+          "[Windows.UI.Notifications.ToastNotification]::new($x))")
+    try:
+        subprocess.Popen(['powershell', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps],
+                         env=dict(os.environ, HD_XML=xml), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except OSError:
+        pass
+
+
+def _criar_job():
+    """Job do Windows que mata o yt-dlp (e o ffmpeg dele) se o painel morrer."""
+    if os.name != 'nt':
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class Basico(ctypes.Structure):
+        _fields_ = [('a', ctypes.c_int64), ('b', ctypes.c_int64), ('LimitFlags', wintypes.DWORD),
+                    ('c', ctypes.c_size_t), ('d', ctypes.c_size_t), ('e', wintypes.DWORD),
+                    ('f', ctypes.c_size_t), ('g', wintypes.DWORD), ('h', wintypes.DWORD)]
+
+    class Estendido(ctypes.Structure):
+        _fields_ = [('Basic', Basico), ('Io', ctypes.c_uint64 * 6), ('i', ctypes.c_size_t),
+                    ('j', ctypes.c_size_t), ('k', ctypes.c_size_t), ('l', ctypes.c_size_t)]
+
+    k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    job = k32.CreateJobObjectW(None, None)
+    info = Estendido()
+    info.Basic.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    if not job or not k32.SetInformationJobObject(wintypes.HANDLE(job), 9, ctypes.byref(info), ctypes.sizeof(info)):
+        return None
+    return k32, job
 
 
 def validade_token(token):
@@ -76,6 +139,7 @@ _PARADO.set()
 class _Rodada:
     def __init__(self, fila, ativos):
         self.parar, self.fila, self.ativos = threading.Event(), fila, ativos
+        self.inicio, self.feitas = time.time(), 0
 
 
 def _tem_video(lesson):
@@ -100,6 +164,8 @@ class Motor:
         self._rodada = None
         self._trabalhadores = []
         self._processos = set()
+        self._retomar_apos_login = False
+        self._job = _criar_job()
         if relogio_segundos:
             threading.Thread(target=self._relogio, args=(relogio_segundos,), daemon=True).start()
 
@@ -111,6 +177,7 @@ class Motor:
         except (OSError, ValueError):
             cfg = {}
         cfg.setdefault('auto', {'ativo': True, 'inicio': 0, 'fim': 7})
+        cfg['modos'] = {**MODOS_PADRAO, **cfg.get('modos', {})}
         return cfg
 
     def _salvar_config(self):
@@ -121,7 +188,10 @@ class Motor:
     def carregar_curso(self, data):
         estava_rodando = self.rodando
         self.pausar()
-        base = os.path.join(self.raiz, sanitize_filename(data.get('courseName', 'Curso_Hotmart')))
+        nome = sanitize_filename(data.get('courseName', '') or '')
+        if not nome.strip(' .'):  # '..' ou vazio sairia da pasta Cursos
+            nome = 'Curso_Hotmart'
+        base = os.path.join(self.raiz, nome)
         os.makedirs(base, exist_ok=True)
         caminho = os.path.join(base, 'curso.json')
         with open(caminho, 'w', encoding='utf-8') as f:
@@ -131,6 +201,49 @@ class Motor:
         self._montar(data, base)
         if estava_rodando:
             self.rodar()
+
+    def atualizar_login(self, token):
+        """Troca o login do curso por um mais novo (vindo da extensão) e retoma se parou por login vencido."""
+        if not self.data or not token:
+            return False
+        novo, atual = validade_token(token), validade_token(self.data.get('token', ''))
+        if novo is None or (atual is not None and novo <= atual):
+            return False
+        with self._lock:
+            self.data['token'] = token
+            self.token_vencido = False
+            if self.session:
+                self.session.headers['authorization'] = f'Bearer {token}'
+            retomar, self._retomar_apos_login = self._retomar_apos_login, False
+        with open(os.path.join(self.base, 'curso.json'), 'w', encoding='utf-8') as f:
+            json.dump(self.data, f, ensure_ascii=False, indent=2)
+        if retomar:
+            self.rodar()
+        return True
+
+    def definir_modos(self, turbo_aulas, leve_kbps):
+        self.config['modos'] = {'turbo_aulas': min(6, max(1, int(turbo_aulas))),
+                                'leve_kbps': min(20000, max(128, int(leve_kbps)))}
+        self._salvar_config()
+        if self.rodando:  # reinicia para aplicar já; o yt-dlp continua do pedaço onde estava
+            self.pausar()
+            self.rodar()
+
+    def abrir(self, indice, tipo):
+        """Abre a pasta da aula ou o vídeo baixado no programa padrão do Windows."""
+        if not isinstance(indice, int) or not 0 <= indice < len(self.aulas):
+            return False
+        a = self.aulas[indice]
+        if tipo == 'video':
+            if not aula_baixada(a['pasta'], a['titulo']):
+                return False
+            alvo = os.path.join(a['pasta'], f"{a['titulo']}.mp4")
+        else:
+            alvo = a['pasta']
+            if not os.path.isdir(alvo):
+                return False
+        os.startfile(alvo)
+        return True
 
     def carregar_ultimo(self):
         caminho = self.config.get('ultimo_curso')
@@ -185,11 +298,17 @@ class Motor:
             try:
                 if self.rodando and self._token_venceu():
                     self.pausar()
-                    self.token_vencido = True
+                    self._login_vencido()
                 else:
                     self._aplicar_modo()
             except Exception as e:  # o relógio não pode morrer
                 loga(self.base or self.raiz, 'ERROR', f'Relógio do painel: {e}')
+
+    def _login_vencido(self):
+        if not self.token_vencido:
+            self.token_vencido = self._retomar_apos_login = True
+            notificar('Login da Hotmart vencido',
+                      'Abra qualquer aula da Hotmart com a extensão ligada para o download continuar.')
 
     def _token_venceu(self):
         validade = validade_token((self.data or {}).get('token', ''))
@@ -206,14 +325,14 @@ class Motor:
             if not self.data or self.rodando:
                 return
             if self._token_venceu():
-                self.token_vencido = True
+                self._login_vencido()
                 return
             fila = collections.deque(i for i, a in enumerate(self.aulas) if a['status'] == 'falta')
             if not fila:
                 return
             self.rodando, self.modo_em_uso = True, self.modo()
             self.session = sessao_hotmart(self.data)
-            n = MODOS[self.modo_em_uso]['aulas']
+            n = self.config['modos']['turbo_aulas'] if self.modo_em_uso == 'turbo' else MODOS['leve']['aulas']
             # Cada rodada tem sinal, fila e contador próprios: trabalhador antigo não mexe na rodada nova
             rodada = self._rodada = _Rodada(fila, n)
             self._trabalhadores = [threading.Thread(target=self._trabalhar, args=(rodada,), daemon=True) for _ in range(n)]
@@ -248,7 +367,7 @@ class Motor:
         try:
             while not rodada.parar.is_set():
                 if self._token_venceu():
-                    self.token_vencido = True
+                    self._login_vencido()
                     rodada.parar.set()
                     break
                 with self._lock:
@@ -258,6 +377,7 @@ class Motor:
                     aula['status'], aula['pct'] = 'baixando', 0.0
                 self._baixar_aula(aula, rodada)
         finally:
+            acabou = False
             with self._lock:
                 rodada.ativos -= 1
                 if rodada.ativos == 0 and rodada is self._rodada:
@@ -265,6 +385,11 @@ class Motor:
                     for a in self.aulas:
                         if a['status'] == 'baixando':
                             a['status'] = 'falta'
+                    acabou = not rodada.parar.is_set()
+                    c = collections.Counter(a['status'] for a in self.aulas)
+            if acabou:
+                texto = f"{c['baixada']} de {len(self.aulas)} aulas baixadas"
+                notificar('Download concluído', texto + (f", {c['falhou']} falharam." if c['falhou'] else '.'))
 
     def _baixar_aula(self, aula, rodada):
         lesson, pasta = aula['lesson'], aula['pasta']
@@ -292,17 +417,19 @@ class Motor:
             url = novos[0] if novos else lesson.get('m3u8Url')
             if not url:
                 return self._marcar(aula, 'baixada', 'aula sem vídeo')
-            ok, motivo = self.baixar_video(url, saida, self.modo_em_uso, lambda pct: aula.update(pct=pct))
+            ok, motivo = self.baixar_video(url, saida, self.modo_em_uso,
+                                           lambda pct, vel=None: aula.update(pct=pct, vel=vel or 0))
             if rodada.parar.is_set():
                 return
             if ok:
+                rodada.feitas += 1
                 return self._marcar(aula, 'baixada')
         loga(self.base, 'ERROR', f'Vídeo falhou ({aula["titulo"]}): {motivo}')
         self._marcar(aula, 'falhou', motivo)
 
     def _marcar(self, aula, status, motivo=''):
         with self._lock:
-            aula['status'], aula['motivo'] = status, motivo
+            aula['status'], aula['motivo'], aula['vel'] = status, motivo, 0
             if status == 'baixada':
                 aula['pct'] = 100.0
 
@@ -314,15 +441,20 @@ class Motor:
         with self._lock:  # mesmo lock do pausar(): ou vê a parada, ou entra na lista que ele mata
             if rodada is None or rodada.parar.is_set():
                 return False, 'pausado'
-            p = subprocess.Popen(comando_ytdlp(url, saida, modo), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            p = subprocess.Popen(comando_ytdlp(url, saida, modo, self.config['modos']['leve_kbps']),
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  text=True, encoding='utf-8', errors='replace', creationflags=flags)
             self._processos.add(p)
+            if self._job:
+                from ctypes import wintypes
+                k32, job = self._job
+                k32.AssignProcessToJobObject(wintypes.HANDLE(job), wintypes.HANDLE(int(p._handle)))
         ultimas = collections.deque(maxlen=8)
         try:
             for linha in p.stdout:
                 pct = ler_progresso(linha)
                 if pct is not None:
-                    ao_progresso(pct)
+                    ao_progresso(pct, ler_velocidade(linha))
                 elif linha.strip():
                     ultimas.append(linha.strip())
             p.wait()
@@ -341,6 +473,9 @@ class Motor:
             contagem = collections.Counter(a['status'] for a in self.aulas)
             validade = validade_token((self.data or {}).get('token', ''))
             manual = self.override if self.override and datetime.now() < self.override[1] else None
+            r = self._rodada
+            restantes = contagem.get('falta', 0) + contagem.get('baixando', 0)
+            eta = estimar_eta(time.time() - r.inicio, r.feitas, restantes) if self.rodando and r else None
             return {
                 'curso': (self.data or {}).get('courseName'),
                 'rodando': self.rodando,
@@ -351,6 +486,9 @@ class Motor:
                 'token_valido_ate': validade.strftime('%d/%m/%Y %H:%M') if validade else None,
                 'token_vencido': self.token_vencido or self._token_venceu(),
                 'contagem': {k: contagem.get(k, 0) for k in ('baixada', 'baixando', 'falhou', 'falta')},
+                'velocidade': sum(x.get('vel', 0) for x in self.aulas if x['status'] == 'baixando'),
+                'eta_segundos': round(eta) if eta is not None else None,
+                'modos': dict(self.config['modos']),
                 'aulas': [{'modulo': x['modulo'], 'titulo': x['titulo'], 'status': x['status'],
                            'pct': round(x['pct'], 1), 'motivo': x['motivo']} for x in self.aulas],
             }

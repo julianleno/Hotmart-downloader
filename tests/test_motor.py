@@ -199,3 +199,60 @@ def test_reenviar_curso_continua_se_estava_rodando(tmp_path, monkeypatch):
     assert m.estado()['rodando'] is True
     liberar.set()
     assert esperar(lambda: m.estado()['contagem']['baixada'] == 3)
+
+
+def test_nome_de_curso_perigoso_fica_dentro_da_raiz(tmp_path, monkeypatch):
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    c = curso(); c['courseName'] = '..'
+    m.carregar_curso(c)
+    assert os.path.dirname(os.path.abspath(m.base)) == os.path.abspath(m.raiz)
+
+
+def test_avisa_quando_termina(tmp_path, monkeypatch):
+    avisos = []
+    monkeypatch.setattr(painel_motor, 'notificar', lambda titulo, texto: avisos.append(titulo))
+    m = novo_motor(tmp_path, monkeypatch, lambda url, saida, modo, p: (grava(saida), (True, 'OK'))[1])
+    m.carregar_curso(curso())
+    m.rodar()
+    assert esperar(lambda: avisos == ['Download concluído'])
+
+
+def test_avisa_quando_login_vence(tmp_path, monkeypatch):
+    avisos = []
+    monkeypatch.setattr(painel_motor, 'notificar', lambda titulo, texto: avisos.append(titulo))
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    m.carregar_curso(curso(exp=time.time() - 60))
+    m.rodar()
+    assert avisos == ['Login da Hotmart vencido']
+
+
+def test_atualizar_login_retoma(tmp_path, monkeypatch):
+    monkeypatch.setattr(painel_motor, 'notificar', lambda *a: None)
+    m = novo_motor(tmp_path, monkeypatch, lambda url, saida, modo, p: (grava(saida), (True, 'OK'))[1])
+    m.carregar_curso(curso(exp=time.time() - 60))
+    m.rodar()
+    assert m.estado()['token_vencido'] is True
+    m.atualizar_login(token(time.time() + 3600))
+    assert m.estado()['token_vencido'] is False
+    assert esperar(lambda: m.estado()['contagem']['baixada'] == 3)
+    with open(os.path.join(m.base, 'curso.json'), encoding='utf-8') as f:
+        assert json.load(f)['token'] == m.data['token']
+
+
+def test_definir_modos(tmp_path, monkeypatch):
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    m.definir_modos(turbo_aulas=9, leve_kbps=50)
+    assert m.config['modos'] == {'turbo_aulas': 6, 'leve_kbps': 128}
+    assert m.estado()['modos'] == {'turbo_aulas': 6, 'leve_kbps': 128}
+
+
+def test_abrir_pasta_e_video(tmp_path, monkeypatch):
+    abertos = []
+    monkeypatch.setattr(painel_motor.os, 'startfile', lambda p: abertos.append(p), raising=False)
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    m.carregar_curso(curso())
+    pasta = m.aulas[0]['pasta']; os.makedirs(pasta); grava(os.path.join(pasta, 'A0.mp4'))
+    assert m.abrir(0, 'video') is True and abertos[-1].endswith('A0.mp4')
+    assert m.abrir(0, 'pasta') is True and abertos[-1] == pasta
+    assert m.abrir(1, 'video') is False
+    assert m.abrir(99, 'pasta') is False

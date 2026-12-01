@@ -16,11 +16,9 @@ import json
 import re
 import glob
 import subprocess
-import threading
 import unicodedata
 import urllib.parse
 from urllib.parse import urljoin
-from http.server import HTTPServer, BaseHTTPRequestHandler
 import requests
 from bs4 import BeautifulSoup
 
@@ -743,54 +741,9 @@ def executar_download_do_curso(data):
     print(f"=" * 65 + "\n")
 
 
-# Servidor Bridge Local (recebe dados da extensão com 1 clique)
-class BridgeHandler(BaseHTTPRequestHandler):
-    def do_OPTIONS(self):
-        self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'POST, GET, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
-        self.end_headers()
-
-    def do_POST(self):
-        if self.path == '/start_download':
-            content_length = int(self.headers['Content-Length'])
-            post_data = self.rfile.read(content_length)
-            try:
-                data = json.loads(post_data.decode('utf-8'))
-                # Salva cópia de segurança curso.json
-                with open('curso.json', 'w', encoding='utf-8') as f:
-                    json.dump(data, f, indent=2, ensure_ascii=False)
-
-                self.send_response(200)
-                self.send_header('Access-Control-Allow-Origin', '*')
-                self.send_header('Content-Type', 'application/json')
-                self.end_headers()
-                self.wfile.write(b'{"status": "started"}')
-
-                # Executa o download em thread separada para não bloquear o servidor
-                threading.Thread(target=executar_download_do_curso, args=(data,)).start()
-            except Exception as e:
-                self.send_response(500)
-                self.send_header('Access-Control-Allow-Origin', '*')
-                self.end_headers()
-                self.wfile.write(f'{{"error": "{str(e)}"}}'.encode('utf-8'))
-        else:
-            self.send_response(404)
-            self.end_headers()
-
-    def log_message(self, format, *args):
-        pass  # Silencia logs HTTP normais
-
-
-def iniciar_bridge_server():
-    server = HTTPServer(('127.0.0.1', 8765), BridgeHandler)
-    server.serve_forever()
-
-
 def main():
     print("\n" + "=" * 65)
-    print("      HOTMART COURSE DOWNLOADER (AUTOMÁTICO 2026)      ")
+    print("      HOT DOWNLOADER · modo terminal      ")
     print("=" * 65)
 
     # 1. Se existir argumento de arquivo JSON ou curso.json
@@ -809,24 +762,8 @@ def main():
             executar_download_do_curso(data)
             return
 
-    # 2. Inicia o Servidor Bridge para receber o curso da extensão com 1 clique
-    bridge_thread = threading.Thread(target=iniciar_bridge_server, daemon=True)
-    bridge_thread.start()
-
-    print("\n🟢 [SERVIDOR ATIVO] Conectado e ouvindo na porta 8765.")
-    print("Para baixar o curso:")
-    print("  1. Abra a extensão no Vivaldi.")
-    print("  2. Clique em '🔍 1. Escanear Grade' e depois '🤖 2. Coletar Vídeos (Auto)'.")
-    print("  3. Clique em '💾 3. SALVAR CURSO.JSON'.")
-    print("  4. Execute no terminal: python3 hotmark.py\n")
-    print("Pressione Ctrl+C para encerrar.\n")
-
-    try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        print("\nEncerrando baixador.")
-
+    print("\nUso: python hotmark.py caminho/para/curso.json")
+    print("Para baixar pelo navegador (pausar, continuar, modo Turbo), use o painel: python painel.py")
 
 if __name__ == "__main__":
     main()

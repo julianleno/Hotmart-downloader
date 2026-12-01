@@ -12,6 +12,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from hotmark import loga
 from painel_motor import AQUI, Motor
 
 PORTA = 8765
@@ -357,7 +358,12 @@ def criar_servidor(motor, porta=PORTA):
             origin = self.headers.get('Origin', '')
             if not self._host_ok() or not (origin in permitidas or origin.startswith('chrome-extension://')):
                 return self._responder(403, b'{"erro": "origem recusada"}')
-            tamanho = int(self.headers.get('Content-Length') or 0)
+            try:
+                tamanho = int(self.headers.get('Content-Length') or 0)
+            except ValueError:
+                tamanho = -1
+            if tamanho < 0:
+                return self._responder(400, b'{"erro": "Content-Length invalido"}')
             if tamanho > LIMITE_CORPO:
                 return self._responder(413)
             try:
@@ -371,11 +377,17 @@ def criar_servidor(motor, porta=PORTA):
                 '/tentar_falhas': motor.tentar_falhas,
                 '/turbo': lambda: motor.definir_turbo(bool(corpo.get('ligado'))),
                 '/auto': lambda: motor.definir_auto(corpo.get('ativo', True), corpo.get('inicio', 0), corpo.get('fim', 7)),
+                '/modos': lambda: motor.definir_modos(corpo.get('turbo_aulas', 3), corpo.get('leve_kbps', 1024)),
+                '/login': lambda: motor.atualizar_login(corpo.get('token', '')),
+                '/abrir': lambda: motor.abrir(corpo.get('indice'), corpo.get('tipo', 'pasta')),
             }
             if self.path not in acoes:
                 return self._responder(404)
-            acoes[self.path]()
-            self._responder(200, b'{"ok": true}')
+            try:
+                resultado = acoes[self.path]()
+            except Exception as e:  # responde o erro em vez de derrubar a conexão
+                return self._responder(500, json.dumps({'erro': str(e)}, ensure_ascii=False).encode('utf-8'))
+            self._responder(200, json.dumps({'ok': resultado is not False}).encode('utf-8'))
 
         def log_message(self, *args):
             pass
@@ -432,7 +444,12 @@ def main():
         return
     motor = Motor()
     motor.carregar_ultimo()
-    srv = criar_servidor(motor)
+    try:
+        srv = criar_servidor(motor)
+    except OSError as e:
+        loga(AQUI, 'ERROR', f'Painel não abriu a porta {PORTA}: {e}')
+        print(f'A porta {PORTA} está ocupada por outro programa. Feche-o e abra o painel de novo.')
+        return
     if '--sem-navegador' not in sys.argv:
         print(f'Painel em {url}  (Ctrl+C para fechar)')
         webbrowser.open(url)

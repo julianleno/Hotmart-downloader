@@ -59,3 +59,26 @@ def test_aula_baixada_ignora_part(tmp_path):
     assert aula_baixada(str(tmp_path), 'T') is False
     (tmp_path / 'T.mp4').write_bytes(b'x' * 20000)
     assert aula_baixada(str(tmp_path), 'T') is True
+
+
+def test_janela_com_inicio_igual_fim_e_o_dia_todo():
+    assert modo_atual(h(10), True, 0, 0, None) == 'turbo'
+    assert modo_atual(h(23), True, 5, 5, None) == 'turbo'
+
+
+def test_limite_do_leve_ajustavel():
+    lv = comando_ytdlp('U', 'S.mp4', 'leve', leve_kbps=2048)
+    assert lv[lv.index('--limit-rate') + 1] == '1024K'
+
+
+def test_ler_velocidade():
+    from painel_motor import ler_velocidade
+    assert ler_velocidade('[download]  37.8% of ~ 152.76MiB at    2.50MiB/s ETA 00:35 (frag 231/609)') == 2.5 * 1024 ** 2
+    assert ler_velocidade('[download]  10% of 1GiB at  512.00KiB/s ETA 1:00') == 512 * 1024
+    assert ler_velocidade('[download]  10% of 1GiB at Unknown B/s') is None
+
+
+def test_estimar_eta():
+    from painel_motor import estimar_eta
+    assert estimar_eta(600, 1, 10) is None
+    assert estimar_eta(600, 3, 9) == 1800

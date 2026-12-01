@@ -68,3 +68,28 @@ def test_estado_json():
     status, corpo = pedir(porta, '/')
     assert status == 200 and b'<title>' in corpo
     srv.shutdown()
+
+
+def test_erro_na_acao_responde_500():
+    class Quebra(MotorFalso):
+        def carregar_curso(self, corpo):
+            raise ValueError('curso inválido')
+    motor = Quebra()
+    srv = criar_servidor(motor, 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    porta = srv.server_address[1]
+    status, corpo = pedir(porta, '/curso', 'chrome-extension://abc', b'[1, 2]')
+    assert status == 500 and 'curso inválido' in json.loads(corpo)['erro']
+    srv.shutdown()
+
+
+def test_content_length_negativo():
+    import http.client
+    motor, srv, porta = servidor()
+    c = http.client.HTTPConnection('127.0.0.1', porta, timeout=3)
+    c.putrequest('POST', '/rodar')
+    c.putheader('Origin', 'chrome-extension://abc')
+    c.putheader('Content-Length', '-1')
+    c.endheaders()
+    assert c.getresponse().status == 400 and motor.chamadas == []
+    srv.shutdown()
