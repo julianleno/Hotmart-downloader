@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hot Downloader",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Coleta a grade, os vídeos e os materiais de um curso da Hotmart e envia para o painel do Hot Downloader.",
   "permissions": [
     "storage",

@@ -33,19 +33,41 @@
 
     <!-- Main Content -->
     <main class="main">
-      <!-- Course Structure & Auto-Pilot Box (PRIMARY) -->
-      <section class="card card-batch">
+      <!-- Hot Downloader: coleta rápida pela API -->
+      <section class="card hd-curso">
         <div class="card-header">
-          <label>📚 Grade de Aulas & Links (.m3u8)</label>
+          <label>Curso nesta aba</label>
+          <span id="hdLogin" class="badge-mini">sem login</span>
+        </div>
+        <p id="hdCurso" class="hd-nome">Abra uma aula do curso na Hotmart.</p>
+        <button id="sendApiBtn" class="btn btn-emerald btn-full" disabled title="O painel monta a grade inteira pela Hotmart em segundos">
+          Enviar curso para o painel
+        </button>
+        <button id="openPanelBtn" class="btn btn-secondary btn-full" style="margin-top: 6px;" title="Abre o painel do Hot Downloader numa aba">
+          Abrir painel
+        </button>
+        <p id="hdPainel" class="hd-painel">Painel: verificando…</p>
+      </section>
+
+      <!-- Coleta antiga pela página (reserva, mais lenta) -->
+      <details class="card card-accordion">
+        <summary class="accordion-header">
+          <div class="accordion-title"><span>Coleta pela página (modo antigo, mais lento)</span></div>
+          <span class="accordion-arrow">▶</span>
+        </summary>
+        <div class="accordion-content">
+      <section class="card-batch">
+        <div class="card-header">
+          <label>Grade de aulas</label>
           <span id="courseStatsBadge" class="badge-mini">0 aulas</span>
         </div>
 
         <div class="btn-grid" style="margin-top: 4px;">
           <button id="scanCurriculumBtn" class="btn btn-secondary" title="Expande e cataloga todos os módulos da página">
-            🔍 1. Escanear Grade
+            1. Escanear grade
           </button>
           <button id="autoCollectBtn" class="btn btn-accent" title="Navega pelas aulas e coleta todos os links .m3u8 automaticamente">
-            🤖 2. Coletar Vídeos (Auto)
+            2. Coletar vídeos
           </button>
         </div>
 
@@ -85,65 +107,12 @@
           3. Enviar para o painel
         </button>
         <div style="display: flex; gap: 6px; margin-top: 6px;">
-          <button id="openPanelBtn" class="btn btn-secondary" style="flex: 1;" title="Abre o painel do Hot Downloader numa aba">
-            Abrir painel
-          </button>
           <button id="downloadCourseJsonBtn" class="btn btn-secondary" style="flex: 1;" title="Salva o curso.json para usar no modo terminal (hotmark.py)">
             Salvar curso.json
           </button>
         </div>
       </section>
 
-      <!-- Collapsible Advanced Section: Single Video & Token (Minimized by default) -->
-      <details class="card card-accordion" id="advancedDetails">
-        <summary class="accordion-header">
-          <div class="accordion-title">
-            <span>⚙️ Aula Atual, Vídeo Avulso & Token</span>
-            <span id="videoStatusBadge" class="badge-mini">Aguardando play</span>
-          </div>
-          <span class="accordion-arrow">▶</span>
-        </summary>
-
-        <div class="accordion-content">
-          <!-- Video Section -->
-          <div class="field-group" style="margin-top: 8px;">
-            <div class="card-header">
-              <label for="m3u8Input">🎥 Link do Vídeo Atual (.m3u8)</label>
-            </div>
-            <div class="input-group">
-              <input type="text" id="m3u8Input" readonly placeholder="Dê play no vídeo..." />
-              <button id="copyM3u8Btn" class="btn btn-accent" title="Copiar URL .m3u8">
-                <span class="btn-icon">📋</span> Copiar
-              </button>
-            </div>
-          </div>
-
-          <!-- Lesson Title -->
-          <div class="field-group" style="margin-top: 6px;">
-            <div class="card-header">
-              <label for="lessonTitleInput">📝 Nome da Aula</label>
-            </div>
-            <input type="text" id="lessonTitleInput" placeholder="Nome da aula detectada..." value="" />
-          </div>
-
-          <!-- FFMPEG Button -->
-          <button id="copyFfmpegBtn" class="btn btn-secondary btn-full" style="margin-top: 6px;">
-            💻 Copiar Comando FFMPEG Desta Aula Avulsa
-          </button>
-
-          <!-- Token Box -->
-          <div class="field-group" style="margin-top: 8px; border-top: 1px solid var(--card-border); padding-top: 8px;">
-            <div class="card-header">
-              <label for="tokenInput">🔑 Bearer Token</label>
-              <button id="toggleTokenBtn" class="btn-text" title="Mostrar/Ocultar">👁️ Mostrar</button>
-            </div>
-            <div class="input-group">
-              <input type="password" id="tokenInput" readonly placeholder="Navegue na Hotmart..." />
-              <button id="copyTokenBtn" class="btn btn-secondary" title="Copiar Token">
-                <span class="btn-icon">📋</span> Copiar
-              </button>
-            </div>
-          </div>
         </div>
       </details>
 

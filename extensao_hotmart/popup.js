@@ -1,15 +1,9 @@
-// Popup script for Hotmart Token & Video Grabber
+// Popup do Hot Downloader
 
 document.addEventListener("DOMContentLoaded", async () => {
   const captureToggle = document.getElementById("captureToggle");
   const switchCard = document.querySelector(".switch-card");
   const switchDesc = document.getElementById("switchDesc");
-  const m3u8Input = document.getElementById("m3u8Input");
-  const lessonTitleInput = document.getElementById("lessonTitleInput");
-  const copyM3u8Btn = document.getElementById("copyM3u8Btn");
-  const copyFfmpegBtn = document.getElementById("copyFfmpegBtn");
-  const videoStatusBadge = document.getElementById("videoStatusBadge");
-  const tokenInput = document.getElementById("tokenInput");
   const statusBadge = document.getElementById("statusBadge");
   const statusText = document.getElementById("statusText");
   const scanCurriculumBtn = document.getElementById("scanCurriculumBtn");
@@ -144,7 +138,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const isCapturing = !!data.isCapturing;
     const token = data.token || "";
     const m3u8Url = data.m3u8Url || "";
-    const lessonTitle = data.lessonTitle || "";
 
     captureToggle.checked = isCapturing;
     if (switchCard) {
@@ -156,21 +149,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (switchDesc) switchDesc.textContent = "Pausado (clique para ativar)";
       }
     }
-
-    m3u8Input.value = m3u8Url;
-    if (lessonTitle) {
-      lessonTitleInput.value = lessonTitle;
-    }
-
-    if (m3u8Url) {
-      videoStatusBadge.textContent = "Vídeo Pronto";
-      videoStatusBadge.className = "badge-mini badge-success";
-    } else {
-      videoStatusBadge.textContent = isCapturing ? "Aguardando play..." : "Pausado";
-      videoStatusBadge.className = "badge-mini";
-    }
-
-    tokenInput.value = token;
 
     if (m3u8Url) {
       statusBadge.className = "badge badge-success";
@@ -295,7 +273,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Monta o curso coletado (com token) e entrega o JSON pronto para salvar ou enviar ao painel
   function montarCurso(feito) {
-    chrome.storage.local.get(["courseStructure", "token", "subdomain", "m3u8Url"], (res) => {
+    chrome.storage.local.get(["courseStructure", "token", "subdomain", "m3u8Url", "lessonTitle"], (res) => {
       const payload = res.courseStructure || {
         courseName: "Curso Hotmart",
         subdomain: res.subdomain || "novo-mundo-5d",
@@ -311,7 +289,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           name: "Modulo 01",
           lessons: [{
             order: 1,
-            title: sanitizeFileName(lessonTitleInput.value || "Aula 01"),
+            title: sanitizeFileName(res.lessonTitle || "Aula 01"),
             m3u8Url: res.m3u8Url
           }]
         });
@@ -362,7 +340,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Painel de download (python painel.py)
   const PAINEL = "http://127.0.0.1:8765";
-  const PAINEL_DESLIGADO = "⚠️ Painel desligado. Rode uma vez: python painel.py --instalar";
+  const PAINEL_DESLIGADO = "Painel desligado. Rode uma vez: python painel.py --instalar";
 
   document.getElementById("sendToPanelBtn").addEventListener("click", (e) => {
     e.preventDefault();
@@ -371,6 +349,86 @@ document.addEventListener("DOMContentLoaded", async () => {
         .then((r) => showToast(r.ok ? "📤 Curso enviado ao painel!" : `⚠️ O painel recusou o curso (HTTP ${r.status})`))
         .catch(() => showToast(PAINEL_DESLIGADO));
     });
+  });
+
+  // ---------- Hot Downloader: curso da aba atual, enviado só com login + produto ----------
+  const sendApiBtn = document.getElementById("sendApiBtn");
+  const hdCurso = document.getElementById("hdCurso");
+  const hdLogin = document.getElementById("hdLogin");
+  const hdPainel = document.getElementById("hdPainel");
+  let cursoAba = null;
+
+  const nomeBonito = (n) => (/\s/.test(n) ? n : n.replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase()));
+  function validadeLogin(token) {
+    try {
+      const meio = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const exp = JSON.parse(atob(meio + "=".repeat((4 - (meio.length % 4)) % 4))).exp;
+      return exp ? new Date(exp * 1000) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function atualizarCursoAba() {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const m = ((tab && tab.url) || "").match(/\/club\/([^/?#]+)\/products\/(\d+)/);
+    cursoAba = m ? { club: m[1], productId: m[2] } : null;
+    const { token } = await chrome.storage.local.get(["token"]);
+    const validade = token ? validadeLogin(token) : null;
+    const loginOk = !!token && (!validade || validade > new Date());
+    hdLogin.textContent = !token ? "sem login" : loginOk ? (validade ? `login até ${validade.toLocaleDateString("pt-BR")}` : "login ok") : "login vencido";
+    hdLogin.className = "badge-mini" + (loginOk ? " badge-success" : "");
+    if (!cursoAba) {
+      hdCurso.textContent = "Abra uma aula do curso na Hotmart.";
+    } else {
+      hdCurso.innerHTML = "";
+      hdCurso.append(nomeBonito(cursoAba.club));
+      const sub = document.createElement("small");
+      sub.textContent = loginOk ? `Produto ${cursoAba.productId}` : "Recarregue a aula para capturar o login.";
+      hdCurso.append(sub);
+    }
+    sendApiBtn.disabled = !(cursoAba && loginOk);
+  }
+
+  async function atualizarPainel() {
+    try {
+      const e = await (await fetch(`${PAINEL}/estado`)).json();
+      if (!e.curso) {
+        hdPainel.textContent = "Painel ligado, ainda sem curso.";
+        return;
+      }
+      const c = e.contagem;
+      const total = c.baixada + c.baixando + c.falhou + c.falta;
+      hdPainel.textContent = `Painel: ${c.baixada} de ${total} aulas baixadas` + (e.rodando ? ", baixando agora." : ".");
+    } catch {
+      hdPainel.textContent = "Painel desligado. Rode uma vez: python painel.py --instalar";
+    }
+  }
+
+  sendApiBtn.addEventListener("click", async () => {
+    if (!cursoAba) return;
+    sendApiBtn.disabled = true;
+    const original = sendApiBtn.textContent;
+    sendApiBtn.textContent = "Enviando…";
+    try {
+      const { token } = await chrome.storage.local.get(["token"]);
+      const corpo = { courseName: cursoAba.club, subdomain: cursoAba.club, productId: cursoAba.productId, token };
+      const r = await fetch(`${PAINEL}/curso`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const resp = await r.json().catch(() => ({}));
+      showToast(r.ok ? "Curso enviado ao painel." : (resp.erro || `O painel recusou o curso (HTTP ${r.status}).`));
+      atualizarPainel();
+    } catch {
+      showToast(PAINEL_DESLIGADO);
+    } finally {
+      sendApiBtn.textContent = original;
+      sendApiBtn.disabled = false;
+    }
+  });
+
+  atualizarCursoAba();
+  atualizarPainel();
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.token) atualizarCursoAba();
   });
 
   document.getElementById("openPanelBtn").addEventListener("click", (e) => {
@@ -418,51 +476,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Copiar link .m3u8 avulso
-  copyM3u8Btn.addEventListener("click", async () => {
-    if (!m3u8Input.value) {
-      showToast("Nenhum stream .m3u8 capturado ainda. Dê play no vídeo!");
-      return;
-    }
-    await navigator.clipboard.writeText(m3u8Input.value);
-    showToast("✓ Link .m3u8 copiado!");
-  });
-
-  // Copiar comando FFMPEG avulso
-  copyFfmpegBtn.addEventListener("click", async () => {
-    const url = m3u8Input.value;
-    if (!url) {
-      showToast("Dê play no vídeo para capturar o stream primeiro!");
-      return;
-    }
-    const rawName = lessonTitleInput.value.trim() || "aula";
-    const fileName = sanitizeFileName(rawName);
-    const cmd = `ffmpeg -hide_banner -y -protocol_whitelist file,http,https,tcp,tls,crypto -headers $'Referer: https://play.hotmart.com/\\r\\nOrigin: https://play.hotmart.com\\r\\n' -i "${url}" -c copy -bsf:a aac_adtstoasc "${fileName}.mp4"`;
-    await navigator.clipboard.writeText(cmd);
-    showToast(`✓ Comando copiado para "${fileName}.mp4"!`);
-  });
-
-  // Toggle visualização token
-  let isTokenVisible = false;
-  toggleTokenBtn.addEventListener("click", () => {
-    isTokenVisible = !isTokenVisible;
-    tokenInput.type = isTokenVisible ? "text" : "password";
-    toggleTokenBtn.textContent = isTokenVisible ? "🙈 Ocultar" : "👁️ Mostrar";
-  });
-
-  // Copiar token
-  copyTokenBtn.addEventListener("click", async () => {
-    if (!tokenInput.value) return;
-    await navigator.clipboard.writeText(tokenInput.value);
-    showToast("✓ Token copiado!");
-  });
-
   // Limpar dados
   clearBtn.addEventListener("click", (e) => {
     e.preventDefault();
     if (confirm("Deseja limpar todos os dados salvos nesta extensão?")) {
       chrome.runtime.sendMessage({ type: "CLEAR_DATA" }, () => {
-        lessonTitleInput.value = "";
         updateUI({ isCapturing: false });
         showToast("Dados limpos com sucesso.");
       });

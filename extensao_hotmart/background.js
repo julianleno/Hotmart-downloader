@@ -270,3 +270,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 });
+
+// Hot Downloader: todo login novo vai para o painel. O painel só aceita se for mais novo que o atual
+// e, se o download tinha parado por login vencido, continua sozinho.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !changes.token || !changes.token.newValue) return;
+  fetch("http://127.0.0.1:8765/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: changes.token.newValue })
+  }).catch(() => {}); // painel desligado: tudo bem, o curso enviado depois já leva o login
+});

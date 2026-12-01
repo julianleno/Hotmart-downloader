@@ -751,3 +751,10 @@ details[open].card-accordion .accordion-arrow {
   color: var(--text-muted);
   font-size: 10px;
 }
+
+/* Hot Downloader: bloco "Curso nesta aba" */
+.hd-curso { display: flex; flex-direction: column; }
+.hd-nome { margin: 4px 0 10px; font-family: var(--font-display); font-size: 13px; line-height: 1.35; color: var(--text-primary); }
+.hd-nome small { display: block; margin-top: 2px; font-family: var(--font-family); font-size: 11px; color: var(--text-secondary); }
+.hd-painel { margin-top: 10px; font-size: 11px; color: var(--text-secondary); }
+.btn:disabled { opacity: .45; cursor: default; transform: none; }
