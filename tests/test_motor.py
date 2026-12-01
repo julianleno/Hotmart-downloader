@@ -294,3 +294,38 @@ def test_reaproveita_video_com_nome_antigo(tmp_path, monkeypatch):
     a = m.aulas[1]
     assert a['status'] == 'baixada'
     assert os.path.isfile(os.path.join(a['pasta'], 'A1.mp4')) and not os.path.exists(velha)
+
+
+def test_trocar_pasta_move_o_curso(tmp_path, monkeypatch):
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    m.carregar_curso(curso())
+    pasta = m.aulas[0]['pasta']; os.makedirs(pasta); grava(os.path.join(pasta, 'A0.mp4'))
+    nova = str(tmp_path / 'Outro HD' / 'Cursos')
+    m.definir_pasta(nova, mover=True)
+    assert m.raiz == nova and m.config['pasta'] == nova
+    assert m.estado()['contagem']['baixada'] == 1 and m.aulas[0]['pasta'].startswith(nova)
+    assert not os.path.exists(pasta)
+    assert m.config['ultimo_curso'].startswith(nova)
+
+
+def test_trocar_pasta_sem_mover(tmp_path, monkeypatch):
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    m.carregar_curso(curso())
+    pasta = m.aulas[0]['pasta']; os.makedirs(pasta); grava(os.path.join(pasta, 'A0.mp4'))
+    m.definir_pasta(str(tmp_path / 'Nova'), mover=False)
+    assert os.path.exists(pasta) and m.estado()['contagem']['baixada'] == 0
+    assert os.path.isfile(m.config['ultimo_curso'])
+
+
+def test_pasta_relativa_recusada(tmp_path, monkeypatch):
+    import pytest
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    with pytest.raises(ValueError):
+        m.definir_pasta('relativa/x')
+
+
+def test_motor_usa_pasta_salva(tmp_path, monkeypatch):
+    cfg = tmp_path / 'cfg.json'
+    cfg.write_text(json.dumps({'pasta': str(tmp_path / 'Salva')}), encoding='utf-8')
+    m = Motor(raiz=str(tmp_path / 'Padrao'), config_path=str(cfg), relogio_segundos=None)
+    assert m.raiz == str(tmp_path / 'Salva') and m.estado()['pasta'] == m.raiz

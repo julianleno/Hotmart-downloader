@@ -4,6 +4,7 @@ import collections
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -177,10 +178,11 @@ class Motor:
 
     def __init__(self, raiz=os.path.join(AQUI, 'Cursos'), baixar_video=None,
                  config_path=os.path.join(AQUI, 'painel_config.json'), relogio_segundos=30):
-        self.raiz = raiz
         self.config_path = config_path
         self.baixar_video = baixar_video or self._baixar_ytdlp
         self.config = self._ler_config()
+        self.raiz = self.config.get('pasta') or raiz
+        self.movendo = False
         self.override = None  # (modo, expira) escolhido no interruptor
         self.data, self.base, self.aulas = None, None, []
         self.rodando, self.modo_em_uso, self.token_vencido = False, None, False
@@ -254,6 +256,33 @@ class Motor:
         if retomar:
             self.rodar()
         return True
+
+    def definir_pasta(self, nova, mover=True):
+        """Troca a pasta de download. Com mover=True, leva junto o curso já baixado (não baixa de novo)."""
+        nova = os.path.normpath(str(nova or ''))
+        if not os.path.isabs(nova):
+            raise ValueError('Escolha uma pasta completa, por exemplo D:\\Cursos.')
+        os.makedirs(nova, exist_ok=True)
+        estava_rodando = self.rodando
+        self.pausar()
+        self.movendo = True
+        try:
+            antiga = self.base
+            self.raiz = self.config['pasta'] = nova
+            if self.data:
+                base = os.path.join(nova, os.path.basename(antiga))
+                if mover and os.path.isdir(antiga) and not os.path.exists(base):
+                    shutil.move(antiga, base)  # outro disco: copia tudo e só depois apaga a antiga
+                os.makedirs(base, exist_ok=True)
+                with open(os.path.join(base, 'curso.json'), 'w', encoding='utf-8') as f:
+                    json.dump(self.data, f, ensure_ascii=False, indent=2)
+                self.config['ultimo_curso'] = os.path.join(base, 'curso.json')
+                self._montar(self.data, base)
+            self._salvar_config()
+        finally:
+            self.movendo = False
+        if estava_rodando:
+            self.rodar()
 
     def definir_modos(self, turbo_aulas, leve_kbps):
         self.config['modos'] = {'turbo_aulas': min(6, max(1, int(turbo_aulas))),
@@ -358,7 +387,7 @@ class Motor:
 
     def rodar(self):
         with self._lock:
-            if not self.data or self.rodando:
+            if not self.data or self.rodando or self.movendo:
                 return
             if self._token_venceu():
                 self._login_vencido()
@@ -527,6 +556,8 @@ class Motor:
                 'velocidade': sum(x.get('vel', 0) for x in self.aulas if x['status'] == 'baixando'),
                 'eta_segundos': round(eta) if eta is not None else None,
                 'modos': dict(self.config['modos']),
+                'pasta': self.raiz,
+                'movendo': self.movendo,
                 'aulas': [{'modulo': x['modulo'], 'titulo': x['titulo'], 'status': x['status'],
                            'pct': round(x['pct'], 1), 'motivo': x['motivo']} for x in self.aulas],
             }

@@ -105,6 +105,10 @@ body.turbo .mapa{box-shadow:0 0 0 1px color-mix(in srgb,var(--laranja) 55%,trans
 .ajustes .campos{display:flex;flex-wrap:wrap;gap:10px 28px;padding:10px 0 4px}
 .ajustes label{display:flex;align-items:center;gap:8px}
 .ajustes select{background:var(--fuligem);border:1px solid var(--linha);border-radius:8px;padding:3px 6px}
+.pasta{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.pasta code{font:13px/1.4 var(--texto);color:var(--osso);background:var(--fuligem);border:1px solid var(--linha);border-radius:8px;padding:5px 10px;overflow-wrap:anywhere}
+.btn.mini{min-height:34px;padding:0 14px;font-size:14px}
+.pasta input{accent-color:var(--laranja);width:16px;height:16px}
 
 /* agora */
 .agora{margin-top:30px}
@@ -192,13 +196,19 @@ body.acendeu .marca svg{animation:acende .9s cubic-bezier(.3,1.5,.5,1)}
       <span id="manual"></span>
     </div>
     <details class="ajustes">
-      <summary>Ajustar os modos</summary>
+      <summary>Ajustes</summary>
       <div class="campos">
         <label>Turbo baixa <select id="turboAulas" aria-label="Aulas ao mesmo tempo no Turbo"></select> aulas ao mesmo tempo</label>
         <label>Modo leve usa até <select id="leveKbps" aria-label="Limite de banda do modo leve">
           <option value="256">256 KB/s</option><option value="512">512 KB/s</option><option value="1024">1 MB/s</option>
           <option value="2048">2 MB/s</option><option value="5120">5 MB/s</option><option value="10240">10 MB/s</option>
         </select></label>
+        <div class="pasta">
+          <span>Pasta de download</span>
+          <code id="pastaAtual"></code>
+          <button class="btn mini" id="escolherPasta">Escolher pasta</button>
+          <label><input type="checkbox" id="moverPasta" checked> Levar junto o que já baixou</label>
+        </div>
       </div>
     </details>
   </section>
@@ -239,6 +249,19 @@ for (const s of [$('ini'), $('fim')]) for (let h = 0; h < 24; h++) s.add(new Opt
 for (let n = 1; n <= 6; n++) $('turboAulas').add(new Option(n, n));
 const modos = () => cmd('/modos', {turbo_aulas: +$('turboAulas').value, leve_kbps: +$('leveKbps').value});
 $('turboAulas').onchange = modos; $('leveKbps').onchange = modos;
+$('escolherPasta').onclick = async () => {
+  const b = $('escolherPasta'), antes = b.textContent;
+  b.disabled = true; b.textContent = 'Escolha na janela que abriu';
+  ocupado = true;
+  try {
+    const r = await (await fetch('/escolher_pasta', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
+    if (r.pasta) {
+      b.textContent = $('moverPasta').checked ? 'Movendo os arquivos…' : 'Trocando…';
+      const t = await fetch('/pasta', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({pasta: r.pasta, mover: $('moverPasta').checked})});
+      if (!t.ok) $('aviso').innerHTML = `<div class="aviso">${esc((await t.json()).erro || 'Não deu para trocar a pasta.')}</div>`;
+    }
+  } finally { b.disabled = false; b.textContent = antes; ocupado = false; atualizar(); }
+};
 const ABRIR = {
   video:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
   pasta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>'
@@ -347,6 +370,7 @@ function mostrar(e){
     if (document.activeElement !== $('turboAulas')) $('turboAulas').value = m.turbo_aulas ?? 3;
     if (document.activeElement !== $('leveKbps')) $('leveKbps').value = m.leve_kbps ?? 1024;
   }
+  if (e.pasta) $('pastaAtual').textContent = e.pasta;
   $('manual').textContent = e.turbo_manual_ate ? (e.turbo_manual_ate === 'sem prazo' ? '(sua escolha manual vale até você mudar)' : `(sua escolha manual vale até ${e.turbo_manual_ate})`) : '';
   if (tem){ const mods = porModulo(e.aulas); mapa(mods); lista(e); agora(e); }
 }
@@ -423,6 +447,8 @@ def criar_servidor(motor, porta=PORTA):
                 '/modos': lambda: motor.definir_modos(corpo.get('turbo_aulas', 3), corpo.get('leve_kbps', 1024)),
                 '/login': lambda: motor.atualizar_login(corpo.get('token', '')),
                 '/abrir': lambda: motor.abrir(corpo.get('indice'), corpo.get('tipo', 'pasta')),
+                '/pasta': lambda: motor.definir_pasta(corpo.get('pasta', ''), bool(corpo.get('mover', True))),
+                '/escolher_pasta': lambda: {'pasta': escolher_pasta(motor.raiz)},
             }
             if self.path not in acoes:
                 return self._responder(404)
@@ -430,7 +456,8 @@ def criar_servidor(motor, porta=PORTA):
                 resultado = acoes[self.path]()
             except Exception as e:  # responde o erro em vez de derrubar a conexão
                 return self._responder(500, json.dumps({'erro': str(e)}, ensure_ascii=False).encode('utf-8'))
-            self._responder(200, json.dumps({'ok': resultado is not False}).encode('utf-8'))
+            resposta = resultado if isinstance(resultado, dict) else {'ok': resultado is not False}
+            self._responder(200, json.dumps(resposta, ensure_ascii=False).encode('utf-8'))
 
         def log_message(self, *args):
             pass
@@ -440,6 +467,19 @@ def criar_servidor(motor, porta=PORTA):
     real = srv.server_address[1]
     permitidas.update({f'http://127.0.0.1:{real}', f'http://localhost:{real}'})
     return srv
+
+
+def escolher_pasta(inicial):
+    """Abre a janela de escolher pasta do Windows (num processo à parte) e devolve a escolhida ('' se cancelou)."""
+    python = os.path.join(os.path.dirname(sys.executable), 'python.exe')
+    codigo = ("import sys, tkinter; from tkinter import filedialog; r = tkinter.Tk(); r.withdraw(); "
+              "r.attributes('-topmost', True); "
+              "print(filedialog.askdirectory(initialdir=sys.argv[1], title='Pasta de download do Hot Downloader') or '')")
+    r = subprocess.run([python if os.path.isfile(python) else sys.executable, '-c', codigo, inicial],
+                       capture_output=True, text=True, encoding='utf-8', timeout=900,
+                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    escolhida = r.stdout.strip()
+    return os.path.normpath(escolhida) if escolhida else ''
 
 
 def _painel_ja_aberto():
