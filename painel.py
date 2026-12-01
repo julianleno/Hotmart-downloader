@@ -150,6 +150,8 @@ h2{font:700 22px/1.15 var(--titulo);margin:0;overflow-wrap:anywhere}
 .confirma strong{display:flex;gap:8px;align-items:center}
 .confirma strong:before{content:"!";display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--aba);color:#111;border:1px solid var(--linha);font-weight:700;flex:none}
 .leiame ol{margin:0;padding-left:22px;display:grid;gap:4px;font-size:14px}
+.psiu{margin:4px 0 0;padding-top:10px;border-top:1px dashed var(--escuro);font-size:13.5px;color:var(--apagado)}
+.psiu b{color:var(--texto)}
 
 .campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
 .campo{display:grid;gap:8px;align-content:start;font-size:14px;min-width:0;padding:12px;border:1px solid var(--escuro);box-shadow:inset 1px 1px 0 var(--luz)}
@@ -218,7 +220,7 @@ body.arcade:after{content:"";position:fixed;inset:0;z-index:30;pointer-events:no
 body.arcade .fundo{filter:saturate(1.6) hue-rotate(-25deg) contrast(1.15)}
 
 @media (max-width:800px){.duas{grid-template-columns:minmax(0,1fr)}.direita{margin-left:0}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){:not(.egg,.egg *,.treme){animation:none!important;transition:none!important}}
 </style>
 </head>
 <body data-papel="aqua">
@@ -414,6 +416,9 @@ const JANELA = (aba, corpo, cls = '') => `<article class="janela ${cls}"><div cl
 
 let est = null, cursos = [], vendo = null, outro = null, confirmar = null, ocupado = false, turboAntes = null;
 const abertos = new Set();
+const DICA = ['Dica: ↑ ↑ ↓ ↓ ← → ← → B A.', 'Dica: o logo gosta de cliques. Muitos cliques.',
+  'Dica: o terminal da tela do curso aceita comandos. Comece por help.', 'Dica: tente fechar uma janela.',
+  'Dica: termine um curso com o painel aberto.'][Math.floor(Math.random() * 5)];
 
 async function post(caminho, corpo){
   const r = await fetch(caminho, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(corpo || {})});
@@ -474,7 +479,8 @@ function vitrine(){
       ${pergunta || `<div class="botoes">${botoes}</div>`}`, ativo ? 'ativa' : '');
   }
   html += JANELA('LEIA-ME', `<h2>${cursos.length ? 'Adicionar outro curso' : 'Adicionar um curso'}</h2><ol>
-    <li>Abra uma aula do curso na Hotmart.</li><li>Clique na extensão <b>Baixai</b>.</li><li>Clique em <b>Enviar curso para o painel</b>.</li></ol>`, 'leiame');
+    <li>Abra uma aula do curso na Hotmart.</li><li>Clique na extensão <b>Baixai</b>.</li><li>Clique em <b>Enviar curso para o painel</b>.</li></ol>
+    <p class="psiu"><b>Psiu:</b> esta página tem 5 segredos. ${esc(DICA)}</p>`, 'leiame');
   $('grade').innerHTML = html;
 }
 $('grade').onclick = e => {
@@ -665,19 +671,17 @@ function bip(notas, dur = .09, tipo = 'square'){
     });
   } catch {}
 }
-const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(titulo, texto, icone = '!'){
   const el = document.createElement('div');
-  el.className = 'toast'; el.setAttribute('role', 'status');
+  el.className = 'toast egg'; el.setAttribute('role', 'status');
   el.innerHTML = `<span class="trofeu">${esc(icone)}</span><span><b>${esc(titulo)}</b><small>${esc(texto)}</small></span>`;
   $('extras').appendChild(el); setTimeout(() => el.remove(), 5200);
 }
 function chuvaDeDisquetes(){
-  if (calmo) return;
   const cores = ['#3366CC', '#FF7A1A', '#2E9E4E', '#C8323C', '#9B5DE5', '#111111'];
   for (let i = 0; i < 28; i++){
     const d = document.createElement('div'), cor = cores[i % cores.length];
-    d.className = 'disquete';
+    d.className = 'disquete egg';
     d.style.left = Math.random() * 100 + 'vw'; d.style.animationDuration = 2.5 + Math.random() * 2.5 + 's'; d.style.animationDelay = Math.random() * 1.5 + 's';
     d.innerHTML = `<svg viewBox="0 0 24 24"><path d="M3 3h15l3 3v15H3z" fill="${cor}" stroke="#111"/><rect x="7" y="3" width="9" height="6" fill="#ddd" stroke="#111"/><rect x="12" y="4" width="2" height="4" fill="#111"/><rect x="6" y="13" width="12" height="8" fill="#fff" stroke="#111"/></svg>`;
     $('extras').appendChild(d); setTimeout(() => d.remove(), 6000);
@@ -687,15 +691,17 @@ function chuvaDeDisquetes(){
 // 1. Código Konami: modo fliperama
 const KONAMI = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
 let konami = 0;
-addEventListener('keydown', e => {
-  if (e.target.closest && e.target.closest('input,select,textarea')) return;
-  konami = (e.key === KONAMI[konami] || e.key.toLowerCase() === KONAMI[konami]) ? konami + 1 : (e.key === KONAMI[0] ? 1 : 0);
-  if (konami < KONAMI.length) return;
-  konami = 0;
+function fliperama(){
   const liga = document.body.classList.toggle('arcade');
   bip(liga ? [523, 659, 784, 1047, 784, 1047] : [784, 523, 392], .08);
   toast(liga ? 'Trapaça ativada' : 'Trapaça desativada', liga ? 'Modo fliperama: 30 vidas extras (só de enfeite).' : 'De volta ao modo normal.', liga ? '30' : '0');
-});
+}
+addEventListener('keydown', e => {
+  if (e.target.id === 'termInput') return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  konami = k === KONAMI[konami] ? konami + 1 : (k === KONAMI[0] ? 1 : 0);
+  if (konami === KONAMI.length){ konami = 0; fliperama(); }
+}, true);
 
 // 2. Sete cliques no logo: o Marquinho aparece
 const FALAS = [
@@ -715,7 +721,7 @@ $('logo').addEventListener('click', () => {
   cliques = [];
   $('extras').querySelector('.mascote')?.remove();
   const m = document.createElement('div');
-  m.className = 'mascote'; m.title = 'Clique para o Marquinho ir embora';
+  m.className = 'mascote egg'; m.title = 'Clique para o Marquinho ir embora';
   m.innerHTML = `<div class="balao">${esc(FALAS[fala++ % FALAS.length])}</div>
     <svg viewBox="0 0 32 36" aria-hidden="true"><path d="M8 3h16a2 2 0 0 1 2 2v26l-10-6.5L6 31V5a2 2 0 0 1 2-2z" fill="#FF7A1A" stroke="#3A1A08" stroke-width="1.2"/>
     <circle cx="12.5" cy="12" r="3" fill="#fff"/><circle cx="19.5" cy="12" r="3" fill="#fff"/><circle cx="13" cy="12.6" r="1.4" fill="#111"/><circle cx="20" cy="12.6" r="1.4" fill="#111"/>
@@ -752,7 +758,6 @@ const linha = (t, cls = '') => historico.push(`<div class="linha ${cls}">${esc(t
 const VACA = t => [' ' + '_'.repeat(t.length + 2), `< ${t} >`, ' ' + '-'.repeat(t.length + 2),
   '        \\   ^__^', '         \\  (oo)\\_______', '            (__)\\       )\\/\\', '                ||----w |', '                ||     ||'].join('\n');
 function matrix(){
-  if (calmo) return linha('acorde, Neo. (efeito desligado: seu sistema pede menos movimento)', 'cinza');
   const tela = $('term'), cv = document.createElement('canvas'), ctx = cv.getContext('2d');
   cv.width = tela.clientWidth; cv.height = tela.clientHeight; tela.appendChild(cv);
   const cols = Array(Math.ceil(cv.width / 14)).fill(0), letras = 'BAIXAI01アイウエオカキクケコ';
@@ -777,6 +782,7 @@ const COMANDOS = {
   versao: () => linha('Baixai 2.0.0, codinome Bondi. Feito com café e nostalgia.'),
   exit: () => linha('você não pode sair. Ainda tem aula pra baixar.', 'erro'),
   whoami: () => linha('voce. Dono(a) dos cursos que comprou.'),
+  konami: () => { linha('cima, cima, baixo, baixo, esquerda, direita, esquerda, direita, B, A', 'cinza'); fliperama(); },
 };
 $('termInput').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
