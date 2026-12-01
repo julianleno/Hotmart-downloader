@@ -576,6 +576,20 @@ def processar_aula_por_hash(session, hash_aula, folder_aula, base_folder, header
         return False
 
 
+def sessao_hotmart(data):
+    """requests.Session com o login do curso (token, club) nos headers."""
+    token, subdomain = data.get('token', ''), data.get('subdomain', '')
+    session = requests.Session()
+    session.headers.update({
+        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'authorization': f'Bearer {token}' if token else '',
+        'origin': f'https://{subdomain}.club.hotmart.com' if subdomain else 'https://hotmart.com',
+        'referer': f'https://{subdomain}.club.hotmart.com/' if subdomain else 'https://hotmart.com/',
+        'club': subdomain
+    })
+    return session
+
+
 def pasta_da_aula(base_folder, mod, m_idx, lesson, l_idx):
     """(pasta da aula, título sanitizado) no formato 01_MODULO/02_AULA. Não cria pastas."""
     mod_name = sanitize_filename(mod.get('name', f"Modulo_{m_idx}"))
@@ -591,8 +605,6 @@ def executar_download_do_curso(data):
     e exibe um relatório final confirmando sucessos e listando com precisão os erros.
     """
     course_name = sanitize_filename(data.get('courseName', 'Curso_Hotmart'))
-    subdomain = data.get('subdomain', '')
-    token = data.get('token', '')
     modules = data.get('modules', [])
 
     if not modules:
@@ -602,14 +614,7 @@ def executar_download_do_curso(data):
     base_folder = os.path.join("Cursos", course_name)
     os.makedirs(base_folder, exist_ok=True)
 
-    session = requests.Session()
-    session.headers.update({
-        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'authorization': f'Bearer {token}' if token else '',
-        'origin': f'https://{subdomain}.club.hotmart.com' if subdomain else 'https://hotmart.com',
-        'referer': f'https://{subdomain}.club.hotmart.com/' if subdomain else 'https://hotmart.com/',
-        'club': subdomain
-    })
+    session = sessao_hotmart(data)
 
     total_lessons = sum(len(m.get('lessons', [])) for m in modules)
     print(f"\n" + "=" * 65)
