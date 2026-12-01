@@ -576,6 +576,15 @@ def processar_aula_por_hash(session, hash_aula, folder_aula, base_folder, header
         return False
 
 
+def pasta_da_aula(base_folder, mod, m_idx, lesson, l_idx):
+    """(pasta da aula, título sanitizado) no formato 01_MODULO/02_AULA. Não cria pastas."""
+    mod_name = sanitize_filename(mod.get('name', f"Modulo_{m_idx}"))
+    mod_name = re.sub(r'^\d{1,2}[_ -]+', '', mod_name).strip() if re.match(r'^\d{1,2}[_ -]', mod_name) else mod_name
+    l_title = sanitize_filename(lesson.get('title', f"Aula_{l_idx}"))
+    pasta = os.path.join(base_folder, f"{mod.get('order', m_idx):02d}_{mod_name}", f"{lesson.get('order', l_idx):02d}_{l_title}")
+    return pasta, l_title
+
+
 def executar_download_do_curso(data):
     """
     Executa o download de todos os módulos e aulas fornecidos no mapa do curso
@@ -618,33 +627,16 @@ def executar_download_do_curso(data):
             print(f"\n⏭️ [PULANDO MÓDULO IGNORADO]: {mod.get('name', f'Modulo {m_idx}')}")
             continue
 
-        mod_order = mod.get('order', m_idx)
-        raw_mod_name = mod.get('name', f"Modulo_{m_idx}")
-        mod_name = sanitize_filename(raw_mod_name)
-        
-        # Formata o nome da pasta do módulo: 01_NOME DO MODULO
-        if re.match(r'^\d{1,2}[_ -]', mod_name):
-            clean_prefix = re.sub(r'^\d{1,2}[_ -]+', '', mod_name).strip()
-            mod_folder_name = f"{mod_order:02d}_{clean_prefix}"
-        else:
-            mod_folder_name = f"{mod_order:02d}_{mod_name}"
-
-        mod_folder_path = os.path.join(base_folder, mod_folder_name)
-        os.makedirs(mod_folder_path, exist_ok=True)
-
+        mod_name = sanitize_filename(mod.get('name', f"Modulo_{m_idx}"))
         lessons = mod.get('lessons', [])
         print(f"\n📁 [{m_idx}/{len(modules)}] MÓDULO: {mod_name} ({len(lessons)} aulas)")
 
         for l_idx, lesson in enumerate(lessons, 1):
             current_lesson_num += 1
-            l_order = lesson.get('order', l_idx)
-            l_title = sanitize_filename(lesson.get('title', f"Aula_{l_idx}"))
+            lesson_folder_path, l_title = pasta_da_aula(base_folder, mod, m_idx, lesson, l_idx)
             l_hash = lesson.get('hash', '')
             l_m3u8 = lesson.get('m3u8Url', '')
             l_desc = lesson.get('description', '')
-
-            lesson_folder_name = f"{l_order:02d}_{l_title}"
-            lesson_folder_path = os.path.join(mod_folder_path, lesson_folder_name)
             os.makedirs(lesson_folder_path, exist_ok=True)
 
             print(f"  🎬 [{current_lesson_num}/{total_lessons}] {l_title}")
