@@ -256,3 +256,41 @@ def test_abrir_pasta_e_video(tmp_path, monkeypatch):
     assert m.abrir(0, 'pasta') is True and abertos[-1] == pasta
     assert m.abrir(1, 'video') is False
     assert m.abrir(99, 'pasta') is False
+
+
+def test_curso_so_com_produto_monta_pela_api(tmp_path, monkeypatch):
+    monkeypatch.setattr(painel_motor, 'curso_pela_api', lambda s, pid, club: [
+        {'name': 'Mod', 'order': 1, 'lessons': [{'title': 'A0', 'hash': 'h0', 'order': 1,
+                                                 'url': f'https://hotmart.com/pt-BR/club/{club}/products/{pid}/content/h0'}]}])
+    descricoes = []
+    monkeypatch.setattr(painel_motor, 'descricao_pela_api', lambda s, pid, h: '<p>desc</p>')
+    monkeypatch.setattr(painel_motor, 'salvar_descricao', lambda pasta, html: descricoes.append(html))
+    m = novo_motor(tmp_path, monkeypatch, lambda url, saida, modo, p: (grava(saida), (True, 'OK'))[1])
+    m.carregar_curso({'courseName': 'meu-clube', 'subdomain': 'meu-clube', 'productId': '123',
+                      'token': token(time.time() + 3600)})
+    assert [a['titulo'] for a in m.aulas] == ['A0']
+    m.rodar()
+    assert esperar(lambda: m.estado()['contagem']['baixada'] == 1)
+    assert descricoes == ['<p>desc</p>']
+
+
+def test_curso_pela_api_falhou(tmp_path, monkeypatch):
+    monkeypatch.setattr(painel_motor, 'curso_pela_api', lambda *a: None)
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    import pytest
+    with pytest.raises(ValueError):
+        m.carregar_curso({'courseName': 'c', 'subdomain': 'c', 'productId': '1', 'token': token(time.time() + 60)})
+
+
+def test_reaproveita_video_com_nome_antigo(tmp_path, monkeypatch):
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    c = curso()
+    c['modules'][0]['lessons'][1]['title'] = 'A1 Disponível até 04022027 às'
+    m.carregar_curso(c)
+    velha = m.aulas[1]['pasta']
+    os.makedirs(velha); grava(os.path.join(velha, 'A1 Disponível até 04022027 às.mp4'))
+    c['modules'][0]['lessons'][1]['title'] = 'A1'  # nome limpo, como vem da API
+    m.carregar_curso(c)
+    a = m.aulas[1]
+    assert a['status'] == 'baixada'
+    assert os.path.isfile(os.path.join(a['pasta'], 'A1.mp4')) and not os.path.exists(velha)

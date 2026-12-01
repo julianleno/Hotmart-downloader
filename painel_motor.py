@@ -10,8 +10,8 @@ import threading
 import time
 from datetime import datetime, timedelta
 
-from hotmark import (baixar_materiais_da_aula, links_video_novos, loga, pasta_da_aula,
-                     salvar_descricao, sanitize_filename, sessao_hotmart)
+from hotmark import (baixar_materiais_da_aula, curso_pela_api, descricao_pela_api, links_video_novos, loga,
+                     pasta_da_aula, salvar_descricao, sanitize_filename, sessao_hotmart)
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
@@ -142,6 +142,32 @@ class _Rodada:
         self.inicio, self.feitas = time.time(), 0
 
 
+def _reaproveitar_nome_antigo(pasta, titulo):
+    """
+    A coleta antiga grudava lixo no título ("…Disponível até 04022027 às"). Se a aula de mesmo número
+    no módulo já tem um vídeo inteiro com outro nome, renomeia para o nome novo em vez de baixar de novo.
+    """
+    modulo, nome = os.path.split(pasta)
+    prefixo = nome.split('_', 1)[0] + '_'
+    if not os.path.isdir(modulo):
+        return
+    for outra in os.listdir(modulo):
+        velha = os.path.join(modulo, outra)
+        # Só a mesma aula: mesmo número e o nome antigo começa com o nome novo (o lixo vinha no fim)
+        if outra == nome or not outra.startswith(prefixo + titulo) or not os.path.isdir(velha):
+            continue
+        videos = [f for f in os.listdir(velha) if f.endswith('.mp4') and not f.endswith('.parcial.mp4')
+                  and os.path.getsize(os.path.join(velha, f)) > 10240]
+        if len(videos) != 1:
+            continue
+        if not os.path.exists(pasta):
+            os.rename(velha, pasta)
+            os.rename(os.path.join(pasta, videos[0]), os.path.join(pasta, f'{titulo}.mp4'))
+        else:
+            os.replace(os.path.join(velha, videos[0]), os.path.join(pasta, f'{titulo}.mp4'))
+        return
+
+
 def _tem_video(lesson):
     return bool(lesson.get('m3u8Url')) or (bool(lesson.get('hash')) and not lesson.get('noVideo'))
 
@@ -186,6 +212,14 @@ class Motor:
 
     # ---------- curso ----------
     def carregar_curso(self, data):
+        if not data.get('modules') and data.get('productId'):
+            # Coleta rápida: a extensão manda só login + produto, e a grade vem da API
+            club = data.get('subdomain') or data.get('courseName', '')
+            modulos = curso_pela_api(sessao_hotmart(data), str(data['productId']), club)
+            if not modulos:
+                raise ValueError('Não consegui pegar a grade do curso na Hotmart. Confira se o login está válido '
+                                 'e se a internet está funcionando.')
+            data = dict(data, modules=modulos)
         estava_rodando = self.rodando
         self.pausar()
         nome = sanitize_filename(data.get('courseName', '') or '')
@@ -261,6 +295,8 @@ class Motor:
             for li, lesson in enumerate(mod.get('lessons', []), 1):
                 pasta, titulo = pasta_da_aula(base, mod, mi, lesson, li)
                 video = _tem_video(lesson)
+                if video and not aula_baixada(pasta, titulo):
+                    _reaproveitar_nome_antigo(pasta, titulo)
                 pronta = aula_baixada(pasta, titulo) if video else os.path.isdir(pasta)
                 aulas.append({'modulo': mod.get('name', f'Módulo {mi}'), 'titulo': titulo, 'pasta': pasta,
                               'lesson': lesson, 'video': video, 'pct': 0.0, 'motivo': '',
@@ -393,8 +429,11 @@ class Motor:
 
     def _baixar_aula(self, aula, rodada):
         lesson, pasta = aula['lesson'], aula['pasta']
+        product = re.search(r'/products/(\d+)/', lesson.get('url', ''))
         try:
             os.makedirs(pasta, exist_ok=True)
+            if not lesson.get('description') and lesson.get('hash') and product:
+                lesson['description'] = descricao_pela_api(self.session, product.group(1), lesson['hash'])
             if lesson.get('description'):
                 salvar_descricao(pasta, lesson['description'])
             baixar_materiais_da_aula(pasta, lesson, self.session, self.base)
@@ -404,7 +443,6 @@ class Motor:
             return  # pausado: a aula volta para "falta"
         if not aula['video']:
             return self._marcar(aula, 'baixada')
-        product = re.search(r'/products/(\d+)/', lesson.get('url', ''))
         saida = os.path.join(pasta, f'{aula["titulo"]}.mp4')
         motivo = ''
         for _ in range(2):

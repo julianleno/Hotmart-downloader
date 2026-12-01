@@ -322,6 +322,41 @@ def links_video_novos(session, product_id, lesson_hash):
         return None
 
 
+def curso_pela_api(session, product_id, club):
+    """
+    Grade do curso direto da API (/v1/navigation), sem o robô passar aula por aula.
+    Devolve a lista de módulos no formato do curso.json, ou None se a API não respondeu.
+    Módulos e aulas bloqueados (ainda não liberados) ficam de fora.
+    """
+    try:
+        r = session.get(f'{GATEWAY_HOTMART}/v1/navigation', headers={'x-product-id': product_id}, timeout=20)
+        if r.status_code != 200:
+            return None
+        modulos = []
+        for mod in r.json().get('modules') or []:
+            if mod.get('locked'):
+                continue
+            aulas = [{'order': i, 'title': p.get('name') or f'Aula {i}', 'hash': p['hash'],
+                      'url': f'https://hotmart.com/pt-BR/club/{club}/products/{product_id}/content/{p["hash"]}',
+                      **({} if p.get('hasPlayerMedia') else {'noVideo': True})}
+                     for i, p in enumerate((p for p in mod.get('pages') or [] if not p.get('locked') and p.get('hash')), 1)]
+            if aulas:
+                modulos.append({'order': len(modulos) + 1, 'name': mod.get('name') or f'Módulo {len(modulos) + 1}',
+                                'lessons': aulas})
+        return modulos
+    except Exception:
+        return None
+
+
+def descricao_pela_api(session, product_id, lesson_hash):
+    """HTML da descrição da aula ('' se a API não respondeu)."""
+    try:
+        r = session.get(f'{GATEWAY_HOTMART}/v2/web/lessons/{lesson_hash}', headers={'x-product-id': product_id}, timeout=20)
+        return (r.json().get('content') or '') if r.status_code == 200 else ''
+    except Exception:
+        return ''
+
+
 def link_exportacao_google(url):
     """docs.google.com/<tipo>/d/<id>/edit -> (link de exportação, extensão). Só funciona se o arquivo estiver público."""
     m = re.search(r'docs\.google\.com/(document|spreadsheets|presentation)/d/([\w-]+)', url or '')
