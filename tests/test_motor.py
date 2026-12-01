@@ -489,3 +489,69 @@ def test_ytdlp_nao_comeca_se_ja_pausou(tmp_path, monkeypatch):
     m._local.rodada.parar.set()
     assert m._baixar_ytdlp('u', str(tmp_path / 'A.mp4'), 'leve', lambda *a: None) == (False, 'pausado')
     assert not (tmp_path / 'A.mp4').exists()
+
+
+def dois_cursos(tmp_path, monkeypatch):
+    m = novo_motor(tmp_path, monkeypatch, lambda *a: (True, 'OK'))
+    a, b = curso(), curso()
+    a['courseName'], b['courseName'] = 'Curso A', 'Curso B'
+    m.carregar_curso(a)
+    pasta = m.aulas[0]['pasta']
+    os.makedirs(pasta); grava(os.path.join(pasta, m.aulas[0]['titulo'] + '.mp4'))
+    m.carregar_curso(b)  # B fica ativo
+    return m
+
+
+def test_vitrine_lista_os_cursos_da_pasta(tmp_path, monkeypatch):
+    m = dois_cursos(tmp_path, monkeypatch)
+    v = m.cursos()
+    assert [(c['pasta'], c['feitas'], c['total'], c['ativo']) for c in v] == [('Curso A', 1, 3, False), ('Curso B', 0, 3, True)]
+    assert v[0]['modulos'] == [33] and v[0]['nome'] == 'Curso A'
+    assert m.estado()['pasta_curso'] == 'Curso B'
+
+
+def test_ver_curso_nao_pausa_nem_renomeia(tmp_path, monkeypatch):
+    m = dois_cursos(tmp_path, monkeypatch)
+    velha = os.path.join(tmp_path, 'Cursos', 'Curso A', '01_Mod', '02_A1 Disponível até 04022027 às')
+    os.makedirs(velha); grava(os.path.join(velha, 'x.mp4'))
+    m.rodando = True  # finge que está baixando
+    r = m.ver_curso('Curso A')
+    assert m.rodando and os.path.isdir(velha)
+    assert r['curso'] == 'Curso A' and r['contagem'] == {'baixada': 1, 'falta': 2}
+    assert [a['status'] for a in r['aulas']] == ['baixada', 'falta', 'falta']
+
+
+def test_baixar_outro_curso_troca_o_ativo(tmp_path, monkeypatch):
+    m = dois_cursos(tmp_path, monkeypatch)
+    m.baixar_curso('Curso A')
+    assert esperar(lambda: not m.rodando)
+    assert m.estado()['pasta_curso'] == 'Curso A' and m.estado()['contagem']['baixada'] == 3
+    assert m.config['ultimo_curso'].endswith(os.path.join('Curso A', 'curso.json'))
+    assert [c['feitas'] for c in m.cursos()] == [3, 0]
+
+
+def test_baixar_o_curso_ativo_so_roda(tmp_path, monkeypatch):
+    m = dois_cursos(tmp_path, monkeypatch)
+    aulas = m.aulas
+    m.baixar_curso('Curso B')
+    assert esperar(lambda: not m.rodando)
+    assert m.aulas is aulas and m.estado()['contagem']['baixada'] == 3
+
+
+def test_pasta_de_curso_invalida_recusada(tmp_path, monkeypatch):
+    import pytest
+    m = dois_cursos(tmp_path, monkeypatch)
+    for ruim in ('..', 'a/b', 'a\b', 'nao-existe', ''):
+        with pytest.raises(ValueError):
+            m.ver_curso(ruim)
+        with pytest.raises(ValueError):
+            m.baixar_curso(ruim)
+
+
+def test_curso_json_quebrado_fica_fora_da_vitrine(tmp_path, monkeypatch):
+    m = dois_cursos(tmp_path, monkeypatch)
+    quebrado = tmp_path / 'Cursos' / 'Quebrado'
+    quebrado.mkdir()
+    (quebrado / 'curso.json').write_text('{nao e json', encoding='utf-8')
+    (tmp_path / 'Cursos' / 'Sem json').mkdir()
+    assert [c['pasta'] for c in m.cursos()] == ['Curso A', 'Curso B']

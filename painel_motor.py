@@ -190,6 +190,20 @@ def _tem_video(lesson):
     return bool(lesson.get('m3u8Url')) or (bool(lesson.get('hash')) and not lesson.get('noVideo'))
 
 
+def _aulas_do_curso(data, base):
+    """(nome do módulo, pasta, título, lesson) de cada aula, pulando módulos desligados."""
+    for mi, mod in enumerate(data.get('modules', []), 1):
+        if mod.get('ignored') is True or mod.get('enabled') is False:
+            continue
+        for li, lesson in enumerate(mod.get('lessons', []), 1):
+            pasta, titulo = pasta_da_aula(base, mod, mi, lesson, li)
+            yield mod.get('name', f'Módulo {mi}'), pasta, titulo, lesson
+
+
+def _chave(caminho):
+    return os.path.normcase(os.path.abspath(caminho))
+
+
 class Motor:
     """Fila de aulas de um curso, com N trabalhadores conforme o modo (Turbo/Leve)."""
 
@@ -211,6 +225,7 @@ class Motor:
         self._trabalhadores = []
         self._processos = set()
         self._retomar_apos_login = False
+        self._resumos = {}  # cursos fora do ativo: chave do curso.json -> (nome, aulas)
         self._job = _criar_job()
         if relogio_segundos:
             threading.Thread(target=self._relogio, args=(relogio_segundos,), daemon=True).start()
@@ -344,21 +359,92 @@ class Motor:
 
     def _montar(self, data, base):
         aulas = []
-        for mi, mod in enumerate(data.get('modules', []), 1):
-            if mod.get('ignored') is True or mod.get('enabled') is False:
-                continue
-            for li, lesson in enumerate(mod.get('lessons', []), 1):
-                pasta, titulo = pasta_da_aula(base, mod, mi, lesson, li)
-                video = _tem_video(lesson)
-                if video and not aula_baixada(pasta, titulo):
-                    _reaproveitar_nome_antigo(pasta, titulo, sanitize_filename(lesson.get('title', '')))
-                pronta = aula_baixada(pasta, titulo) if video else os.path.isdir(pasta)
-                aulas.append({'modulo': mod.get('name', f'Módulo {mi}'), 'titulo': titulo, 'pasta': pasta,
-                              'lesson': lesson, 'video': video, 'pct': 0.0, 'motivo': '',
-                              'status': 'baixada' if pronta else 'falta'})
+        for modulo, pasta, titulo, lesson in _aulas_do_curso(data, base):
+            video = _tem_video(lesson)
+            if video and not aula_baixada(pasta, titulo):
+                _reaproveitar_nome_antigo(pasta, titulo, sanitize_filename(lesson.get('title', '')))
+            pronta = aula_baixada(pasta, titulo) if video else os.path.isdir(pasta)
+            aulas.append({'modulo': modulo, 'titulo': titulo, 'pasta': pasta,
+                          'lesson': lesson, 'video': video, 'pct': 0.0, 'motivo': '',
+                          'status': 'baixada' if pronta else 'falta'})
         with self._lock:
+            if self.base:  # o curso que deixa de ser o ativo baixou mais: o resumo antigo dele não vale
+                self._resumos.pop(_chave(os.path.join(self.base, 'curso.json')), None)
             self.data, self.base, self.aulas = data, base, aulas
             self.token_vencido = False
+
+    # ---------- vitrine ----------
+    def _curso_json(self, pasta):
+        pasta = str(pasta or '')
+        caminho = os.path.join(self.raiz, pasta, 'curso.json')
+        if pasta in ('', '.', '..') or '/' in pasta or '\\' in pasta or not os.path.isfile(caminho):
+            raise ValueError('Curso não encontrado na pasta de download.')
+        return caminho
+
+    def _eh_ativo(self, caminho):
+        return bool(self.base) and _chave(caminho) == _chave(os.path.join(self.base, 'curso.json'))
+
+    def _aulas_de(self, caminho):
+        """(nome, aulas) de um curso. O ativo vem da memória; os outros, do disco, sem renomear nada."""
+        if self._eh_ativo(caminho):
+            with self._lock:
+                return (self.data.get('courseName') or os.path.basename(self.base),
+                        [{'modulo': a['modulo'], 'titulo': a['titulo'], 'status': a['status']} for a in self.aulas])
+        chave = _chave(caminho)
+        if chave not in self._resumos:
+            with open(caminho, encoding='utf-8') as f:
+                data = json.load(f)
+            base = os.path.dirname(caminho)
+            aulas = []
+            for modulo, pasta, titulo, lesson in _aulas_do_curso(data, base):
+                pronta = aula_baixada(pasta, titulo) if _tem_video(lesson) else os.path.isdir(pasta)
+                aulas.append({'modulo': modulo, 'titulo': titulo, 'status': 'baixada' if pronta else 'falta'})
+            self._resumos[chave] = (data.get('courseName') or os.path.basename(base), aulas)
+        return self._resumos[chave]
+
+    def cursos(self):
+        """Todos os cursos da pasta de download (cada um com curso.json), para a vitrine."""
+        try:
+            pastas = os.listdir(self.raiz)
+        except OSError:
+            return []
+        lista = []
+        for pasta in pastas:
+            caminho = os.path.join(self.raiz, pasta, 'curso.json')
+            if not os.path.isfile(caminho):
+                continue
+            try:
+                nome, aulas = self._aulas_de(caminho)
+            except (OSError, ValueError, AttributeError, TypeError):  # curso.json quebrado não derruba a vitrine
+                continue
+            por_modulo = {}
+            for a in aulas:
+                feitas, total = por_modulo.get(a['modulo'], (0, 0))
+                por_modulo[a['modulo']] = (feitas + (a['status'] == 'baixada'), total + 1)
+            lista.append({'pasta': pasta, 'nome': nome, 'total': len(aulas), 'ativo': self._eh_ativo(caminho),
+                          'feitas': sum(a['status'] == 'baixada' for a in aulas),
+                          'modulos': [round(f * 100 / t) for f, t in por_modulo.values()]})
+        return sorted(lista, key=lambda c: c['nome'].lower())
+
+    def ver_curso(self, pasta):
+        """Aulas de qualquer curso, só para olhar: não pausa o download nem troca o curso ativo."""
+        nome, aulas = self._aulas_de(self._curso_json(pasta))
+        feitas = sum(a['status'] == 'baixada' for a in aulas)
+        return {'curso': nome, 'pasta': pasta, 'aulas': aulas,
+                'contagem': {'baixada': feitas, 'falta': len(aulas) - feitas}}
+
+    @_serial
+    def baixar_curso(self, pasta):
+        """Passa a baixar este curso (um por vez: o atual pausa e continua de onde parou depois)."""
+        caminho = self._curso_json(pasta)
+        if not self._eh_ativo(caminho):
+            self.pausar()
+            with open(caminho, encoding='utf-8') as f:
+                data = json.load(f)
+            self.config['ultimo_curso'] = caminho
+            self._salvar_config()
+            self._montar(data, os.path.dirname(caminho))
+        self.rodar()
 
     # ---------- modo ----------
     def modo(self):
@@ -588,6 +674,7 @@ class Motor:
             eta = estimar_eta(time.time() - r.inicio, r.feitas, restantes) if self.rodando and r else None
             return {
                 'curso': (self.data or {}).get('courseName'),
+                'pasta_curso': os.path.basename(self.base) if self.base else None,
                 'rodando': self.rodando,
                 'modo': self.modo(),
                 'turbo_auto': dict(self.config['auto']),

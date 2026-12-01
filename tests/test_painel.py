@@ -171,3 +171,19 @@ def test_ponta_a_ponta_com_motor_de_verdade(tmp_path, monkeypatch):
     assert estado['contagem'] == {'baixada': 3, 'baixando': 0, 'falhou': 0, 'falta': 0}
     assert (tmp_path / 'Cursos' / 'Curso E2E' / '01_Mod' / '02_Aula 1' / 'descricao.txt').read_text(encoding='utf-8') == 'Descrição'
     srv.shutdown()
+
+
+def test_rotas_da_vitrine():
+    class ComCursos(MotorFalso):
+        def cursos(self):
+            return [{'pasta': 'A'}]
+    motor = ComCursos()
+    srv = criar_servidor(motor, 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    porta, ext = srv.server_address[1], 'chrome-extension://abc'
+    status, corpo = pedir(porta, '/cursos')
+    assert status == 200 and json.loads(corpo) == [{'pasta': 'A'}]
+    pedir(porta, '/ver_curso', ext, b'{"pasta": "A"}')
+    pedir(porta, '/baixar_curso', ext, b'{"pasta": "A"}')
+    assert motor.chamadas == [('ver_curso', ('A',)), ('baixar_curso', ('A',))]
+    srv.shutdown()

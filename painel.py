@@ -419,6 +419,8 @@ def criar_servidor(motor, porta=PORTA):
                 return self._responder(200, PAGINA.encode('utf-8'), 'text/html')
             if self.path == '/estado':
                 return self._responder(200, json.dumps(motor.estado(), ensure_ascii=False).encode('utf-8'))
+            if self.path == '/cursos':
+                return self._responder(200, json.dumps(motor.cursos(), ensure_ascii=False).encode('utf-8'))
             self._responder(404)
 
         def do_POST(self):
@@ -449,6 +451,8 @@ def criar_servidor(motor, porta=PORTA):
                 '/abrir': lambda: motor.abrir(corpo.get('indice'), corpo.get('tipo', 'pasta')),
                 '/pasta': lambda: motor.definir_pasta(corpo.get('pasta', ''), bool(corpo.get('mover', True))),
                 '/escolher_pasta': lambda: {'pasta': escolher_pasta(motor.raiz)},
+                '/ver_curso': lambda: motor.ver_curso(corpo.get('pasta', '')),
+                '/baixar_curso': lambda: motor.baixar_curso(corpo.get('pasta', '')),
             }
             if self.path not in acoes:
                 return self._responder(404)
