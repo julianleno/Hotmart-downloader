@@ -146,6 +146,8 @@ python -m pytest tests -q
 
 **Aula falhou com "não consegui pedir o link do vídeo".** A internet caiu no meio do download. Quando voltar, clique em **Tentar falhas de novo**.
 
+**O painel mostra 0 cursos depois de usar o modo terminal.** O painel só abre cursos que recebeu. Envie o curso pela extensão (**Enviar ao painel**): ele usa a mesma pasta e pula o que o terminal já baixou.
+
 **Download pelo painel e pelo terminal ao mesmo tempo.** Use um só: os dois gravam nas mesmas pastas.
 
 **"Painel desligado" na extensão.** Rode `python painel.py --instalar` (ou `python painel.py`).
